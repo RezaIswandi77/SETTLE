@@ -154,14 +154,14 @@ function lineEndingOf(sample: string): CsvDetectionResult["lineEnding"] {
  * not inferred: arbitrary first-row values cannot reliably prove a header.
  */
 export function detectCsvDialect(sample: string): CsvDetectionResult {
-  if (sample.length > 64 * 1024) {
+  if (Buffer.byteLength(sample, "utf8") > 64 * 1024) {
     return {
       status: "ambiguous",
       delimiter: null,
       candidates: [],
       encoding: "UTF-8",
       bom: sample.startsWith("\uFEFF"),
-      lineEnding: lineEndingOf(sample.slice(0, 64 * 1024)),
+      lineEnding: "unknown",
       quoteCharacter: '"',
       headerPresence: "requires_explicit_configuration",
       reason: "Dialect detection sample exceeds the 64 KiB inspection limit.",

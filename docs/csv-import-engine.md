@@ -189,11 +189,12 @@ The application owns policy and domain-neutral validation; the library owns CSV 
 
 - `delimiter`: one of comma, semicolon, tab or pipe;
 - `header`: explicitly `present` or `absent`;
+- quote character: standard double quote (`\"`) with doubled-quote escaping;
 - optional overrides for resource limits.
 
 The parser returns one of: `success`, `success_with_warnings`, `ambiguous_configuration`, `invalid_input`, `resource_limit_exceeded`, or `parsing_failure`.
 
-`detectCsvDialect(sample)` evaluates a representative decoded text sample up to 64 KiB. It returns candidate delimiters, the fixed double-quote convention and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
+`detectCsvDialect(sample)` evaluates a representative decoded text sample up to 64 KiB of UTF-8 bytes. It returns candidate delimiters, the fixed double-quote convention and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
 
 ### Default resource limits
 
@@ -219,7 +220,7 @@ The input stream is consumed incrementally, but the result currently materialize
 
 ### Test strategy and limitations
 
-The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, formula-leading value preservation, invalid UTF-8, split UTF-8/BOM stream chunks, explicit headerless input, bounded dialect samples, and each configured resource limit.
+The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, formula-leading value preservation, invalid UTF-8, split UTF-8/BOM stream chunks, explicit headerless input, bounded UTF-8 dialect samples, and each configured resource limit.
 
 Property-based testing was not added in this phase. The core behavior is dominated by explicit syntax and limit contracts, and the selected CSV library already owns the grammar implementation. Adding a generator dependency before the parser contract stabilizes would increase maintenance cost without replacing the required example-based regression cases. Revisit property-based tests when adapters introduce richer invariants or a broader generated-input corpus.
 

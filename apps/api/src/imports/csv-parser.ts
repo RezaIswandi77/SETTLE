@@ -49,6 +49,7 @@ export interface CsvDiagnostic {
 
 export interface CsvFatalError {
   code:
+    | "INVALID_CONFIGURATION"
     | "DELIMITER_REQUIRED"
     | "HEADER_MODE_REQUIRED"
     | "INVALID_UTF8"
@@ -245,14 +246,21 @@ async function* decodeUtf8(
   sample: { value: string },
 ): AsyncGenerator<string> {
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-  let firstChunk = true;
+  const prefix: number[] = [];
+  let bomChecked = false;
   for await (const chunk of input) {
     if (!(chunk instanceof Uint8Array)) {
       throw new TypeError("CSV input chunks must be Uint8Array values.");
     }
-    if (firstChunk) {
-      detection.bom = chunk.byteLength >= 3 && chunk[0] === 0xef && chunk[1] === 0xbb && chunk[2] === 0xbf;
-      firstChunk = false;
+    if (!bomChecked) {
+      for (const byte of chunk) {
+        if (prefix.length < 3) prefix.push(byte);
+        else break;
+      }
+      if (prefix.length === 3) {
+        detection.bom = prefix[0] === 0xef && prefix[1] === 0xbb && prefix[2] === 0xbf;
+        bomChecked = true;
+      }
     }
     byteCounter.value += chunk.byteLength;
     if (byteCounter.value > maxFileBytes) {
@@ -288,6 +296,34 @@ export async function parseCsv(
   const byteCounter = { value: 0 };
   const detection = makeDetection(config.delimiter ?? null, false);
   const sample = { value: "" };
+
+  if (!config.delimiter || !DELIMITERS.includes(config.delimiter)) {
+    return {
+      status: "ambiguous_configuration",
+      error: { code: "DELIMITER_REQUIRED", message: "A supported delimiter (comma, semicolon, tab or pipe) must be configured." },
+      detection,
+      bytesRead: 0,
+    };
+  }
+  if (config.header !== "present" && config.header !== "absent") {
+    return {
+      status: "ambiguous_configuration",
+      error: { code: "HEADER_MODE_REQUIRED", message: "Header presence cannot be inferred reliably; configure header as present or absent." },
+      detection,
+      bytesRead: 0,
+    };
+  }
+  const invalidLimit = Object.entries(limits).find(([key, value]) =>
+    !Number.isSafeInteger(value) || value < (key === "maxRows" ? 0 : 1),
+  );
+  if (invalidLimit) {
+    return {
+      status: "invalid_input",
+      error: { code: "INVALID_CONFIGURATION", message: `Parser limit ${invalidLimit[0]} must be a valid positive safe integer.` },
+      detection,
+      bytesRead: 0,
+    };
+  }
 
   if (!config.delimiter) {
     return {

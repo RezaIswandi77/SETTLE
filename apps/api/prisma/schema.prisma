@@ -26,7 +26,17 @@ enum ImportRowOutcome {
   REJECTED
 }
 
-enum TransactionKind {\n  SALE\n  PAYMENT\n  REFUND\n  REVERSAL\n  FEE\n  TAX\n  OTHER\n}\n\nenum MatchStatus {
+enum TransactionKind {
+  SALE
+  PAYMENT
+  REFUND
+  REVERSAL
+  FEE
+  TAX
+  OTHER
+}
+
+enum MatchStatus {
   MATCHED
   UNMATCHED
   DISCREPANCY
@@ -149,6 +159,13 @@ model Transaction {
   transactionKind          String?
   transactionStatus        String?
   settlementStatus         String?
+
+  // Deprecated compatibility fields retained for existing transaction records.
+  currency                 String?
+  amountMinor              BigInt?
+  kind                     TransactionKind?
+  paymentStatus            String?
+  occurredAt               DateTime?
 
   amountCurrency           String?
   amountDecimal            String?       @db.Text

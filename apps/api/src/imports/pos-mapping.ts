@@ -93,18 +93,18 @@ export function mapPosRows(
     if (amountRaw === null || amount.amount === null) {
       diagnostics.push(makeDiagnostic("POS_AMOUNT_INVALID", "error", record.rowNumber,
         "Amount is empty or invalid under the explicitly configured decimal convention.",
-        { column: config.columns.amount, canonicalField: "amount",
+        { column: config.columns.amount ?? null, canonicalField: "amount",
           suggestedCorrection: "Correct the source value or decimal/group separator configuration." }));
     }
     if (!isCurrencyCode(currency)) {
       diagnostics.push(makeDiagnostic("POS_CURRENCY_INVALID", "error", record.rowNumber,
         "Currency must be a three-letter uppercase code.",
-        { column: config.columns.currency, canonicalField: "amount.currency" }));
+        { column: config.columns.currency ?? null, canonicalField: "amount.currency" }));
     }
     if (!kind || !ALLOWED_KINDS.has(kind)) {
       diagnostics.push(makeDiagnostic("POS_KIND_UNMAPPED", "error", record.rowNumber,
         "Transaction kind is not covered by the explicit payment-domain mapping.",
-        { column: config.columns.transactionKind, canonicalField: "transactionKind",
+        { column: config.columns.transactionKind ?? null, canonicalField: "transactionKind",
           suggestedCorrection: "Map the source value explicitly to PAYMENT, REFUND, REVERSAL or OTHER. Do not equate an order/sale with a payment without verifying its semantics." }));
     }
 
@@ -113,7 +113,7 @@ export function mapPosRows(
     if (statusRaw !== null && status === null) {
       diagnostics.push(makeDiagnostic("POS_STATUS_UNMAPPED", "warning", record.rowNumber,
         "The source status is not mapped; the original value is retained.",
-        { column: config.columns.transactionStatus, canonicalField: "transactionStatus" }));
+        { column: config.columns.transactionStatus ?? null, canonicalField: "transactionStatus" }));
     }
 
     const timestamp = (field: "createdAt" | "paymentAt"): string | null => {
@@ -122,7 +122,7 @@ export function mapPosRows(
       if (!OFFSET_TIMESTAMP.test(raw) && !config.sourceTimezone) {
         diagnostics.push(makeDiagnostic("POS_TIMEZONE_REQUIRED", "warning", record.rowNumber,
           "Timestamp has no explicit UTC offset and no source timezone was configured.",
-          { column: config.columns[field], canonicalField: field,
+          { column: config.columns[field] ?? null, canonicalField: field,
             suggestedCorrection: "Configure the source timezone or provide an ISO 8601 timestamp with offset." }));
       }
       return raw;

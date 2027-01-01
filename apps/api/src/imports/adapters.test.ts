@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import test from "node:test";
-import { parseCsv } from "./csv-parser.js";
+import { parseCsv, type CsvDelimiter } from "./csv-parser.js";
 import { mapPosRows } from "./pos-mapping.js";
 import { adaptXenditTransactionsReport } from "./xendit-transactions-report.js";
 import { normalizeDecimalText } from "./money-text.js";
 
-async function parseFixture(path: string, delimiter = ",") {
+async function parseFixture(path: string, delimiter: CsvDelimiter = ",") {
   const bytes = await readFile(fileURLToPath(new URL(path, import.meta.url)));
   const parsed = await parseCsv(Readable.from([bytes]), { delimiter, header: "present" });
   assert.equal(parsed.status, "success");

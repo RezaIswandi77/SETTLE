@@ -1,6 +1,7 @@
 import { parse as createParser } from "csv-parse";
 import { parse as parseSample } from "csv-parse/sync";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 export type CsvDelimiter = "," | ";" | "\t" | "|";
 export type CsvHeaderMode = "present" | "absent";
@@ -338,7 +339,9 @@ export async function parseCsv(
   });
 
   const decoded = Readable.from(decodeUtf8(input, limits.maxFileBytes, byteCounter, detection, sample));
-  decoded.pipe(parser);
+  const streamCompletion = pipeline(decoded, parser);
+  let streamError: unknown;
+  void streamCompletion.catch((error: unknown) => { streamError = error; });
 
   let headers: string[] | null = null;
   let logicalRecordNumber = 0;
@@ -424,6 +427,8 @@ export async function parseCsv(
       });
     }
 
+    await streamCompletion;
+
     if (logicalRecordNumber === 0) {
       return {
         status: "invalid_input",
@@ -450,7 +455,7 @@ export async function parseCsv(
       bytesRead: byteCounter.value,
     };
   } catch (error) {
-    const fatal = classifyError(error);
+    const fatal = classifyError(streamError ?? error);
     const status = fatal.code === "FILE_TOO_LARGE" || fatal.code === "TOO_MANY_ROWS" ||
       fatal.code === "TOO_MANY_COLUMNS" || fatal.code === "HEADER_TOO_LONG" ||
       fatal.code === "FIELD_TOO_LONG" || fatal.code === "RECORD_TOO_LARGE"

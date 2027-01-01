@@ -155,3 +155,22 @@ test("parses the existing synthetic Xendit fixture without asserting provider by
   assert.equal(result.records.length, 2);
   assert.equal(result.headers?.includes("Transaction ID"), true);
 });
+
+
+test("preserves empty physical records as invalid structure rather than silently skipping them", async () => {
+  const result = await parse("a,b\n\n");
+  assert.equal(result.status, "invalid_input");
+  if (result.status === "invalid_input") assert.equal(result.error.code, "INCONSISTENT_COLUMN_COUNT");
+});
+
+test("parses a synthetic generic POS fixture without assuming a vendor schema", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { fileURLToPath } = await import("node:url");
+  const path = fileURLToPath(new URL("../../test/fixtures/pos-generic-edge-cases.synthetic.csv", import.meta.url));
+  const content = await readFile(path);
+  const result = await parseCsv(Readable.from([content]), { delimiter: ";", header: "present" });
+  assert.equal(result.status, "success");
+  if (result.status !== "success") return;
+  assert.equal(result.records[0]?.values[0], "001");
+  assert.equal(result.records[1]?.values[3], "Baris kedua\nmasih bagian dari catatan");
+});

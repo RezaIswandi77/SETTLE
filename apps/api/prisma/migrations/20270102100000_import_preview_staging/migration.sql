@@ -44,12 +44,13 @@ ALTER TABLE "ImportRow" ADD CONSTRAINT "ImportRow_importBatchId_fkey"
 
 -- Preserve each canonical money dimension independently. TEXT is intentional:
 -- no currency exponent is assumed and no binary floating-point conversion occurs.
+-- Keep legacy fields nullable for backward compatibility with existing records.
+-- New canonical writes use the explicit fields added below.
 ALTER TABLE "Transaction"
-  DROP COLUMN "currency",
-  DROP COLUMN "amountMinor",
-  DROP COLUMN "kind",
-  DROP COLUMN "paymentStatus",
-  DROP COLUMN "occurredAt",
+  ALTER COLUMN "currency" DROP NOT NULL,
+  ALTER COLUMN "amountMinor" DROP NOT NULL,
+  ALTER COLUMN "kind" DROP NOT NULL,
+  ALTER COLUMN "kind" DROP DEFAULT,
   ADD COLUMN "providerTransactionId" TEXT,
   ADD COLUMN "providerProductId" TEXT,
   ADD COLUMN "transactionKind" TEXT,
@@ -76,8 +77,6 @@ ALTER TABLE "Transaction"
   ADD COLUMN "sourcePaymentAt" TEXT,
   ADD COLUMN "sourceSettlementAt" TEXT,
   ADD COLUMN "sourceEstimatedSettlementAt" TEXT;
-
-DROP TYPE "TransactionKind";
 
 CREATE INDEX "Transaction_reconciliationId_providerTransactionId_idx"
   ON "Transaction"("reconciliationId", "providerTransactionId");

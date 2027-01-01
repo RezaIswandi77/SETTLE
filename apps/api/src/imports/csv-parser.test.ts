@@ -57,7 +57,7 @@ test("returns ambiguous when delimiter evidence is insufficient", () => {
 test("requires explicit delimiter and header mode", async () => {
   const missingDelimiter = await parse("a,b\n1,2\n", { header: "present" });
   assert.equal(missingDelimiter.status, "ambiguous_configuration");
-  const missingHeader = await parse("a,b\n1,2\n", { delimiter: ", " as never });
+  const missingHeader = await parse("a,b\n1,2\n", { delimiter: "," });
   assert.equal(missingHeader.status, "ambiguous_configuration");
 });
 

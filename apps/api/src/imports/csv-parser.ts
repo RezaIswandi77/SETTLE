@@ -325,23 +325,6 @@ export async function parseCsv(
     };
   }
 
-  if (!config.delimiter) {
-    return {
-      status: "ambiguous_configuration",
-      error: { code: "DELIMITER_REQUIRED", message: "Delimiter is not known. Detect it from a representative sample or provide it explicitly." },
-      detection,
-      bytesRead: 0,
-    };
-  }
-  if (!config.header) {
-    return {
-      status: "ambiguous_configuration",
-      error: { code: "HEADER_MODE_REQUIRED", message: "Header presence cannot be inferred reliably; configure header as present or absent." },
-      detection,
-      bytesRead: 0,
-    };
-  }
-
   const parser = createParser({
     delimiter: config.delimiter,
     bom: true,

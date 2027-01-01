@@ -238,3 +238,13 @@ test("bounds dialect sample by UTF-8 bytes rather than JavaScript string length"
   assert.equal(detection.status, "ambiguous");
   assert.match(detection.reason ?? "", /64 KiB/);
 });
+
+
+test("returns success with warnings when a single-column empty record is preserved", async () => {
+  const result = await parse("value\n\n1\n");
+  assert.equal(result.status, "success_with_warnings");
+  if (result.status === "success_with_warnings") {
+    assert.equal(result.records[0]?.values[0], "");
+    assert.equal(result.diagnostics[0]?.code, "EMPTY_RECORD");
+  }
+});

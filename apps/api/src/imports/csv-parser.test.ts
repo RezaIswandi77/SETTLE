@@ -231,3 +231,10 @@ test("bounds sample-based dialect detection", () => {
   assert.equal(detection.status, "ambiguous");
   assert.match(detection.reason ?? "", /64 KiB/);
 });
+
+
+test("bounds dialect sample by UTF-8 bytes rather than JavaScript string length", () => {
+  const detection = detectCsvDialect("東京".repeat(20_000));
+  assert.equal(detection.status, "ambiguous");
+  assert.match(detection.reason ?? "", /64 KiB/);
+});

@@ -1,6 +1,3 @@
-# SYNTHETIC FIXTURE — NOT A REAL POS EXPORT
-# Purpose: exercise quoted values, embedded commas, escaped quotes, Unicode and semicolon dialect.
-# A POS vendor may use a different schema, encoding, delimiter or export convention.
 kode;deskripsi;nominal;catatan
 001;"Barang, paket ""premium""";0012500;"Pengiriman ke 東京"
 002;"Layanan reguler";1.234,56;"Baris kedua

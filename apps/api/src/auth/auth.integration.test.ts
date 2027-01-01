@@ -64,6 +64,27 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(secondMe.status, 200);
     assert.equal(secondMe.body.workspace.id, secondWorkspaceId);
 
+    const createdA = await firstAgent.post("/api/reconciliations")
+      .set("Origin", trustedOrigin).send({ name: "Reconciliation A" });
+    const createdB = await secondAgent.post("/api/reconciliations")
+      .set("Origin", trustedOrigin).send({ name: "Reconciliation B" });
+    assert.equal(createdA.status, 201);
+    assert.equal(createdB.status, 201);
+    const reconciliationAId = createdA.body.data.id as string;
+    const reconciliationBId = createdB.body.data.id as string;
+
+    const listA = await firstAgent.get("/api/reconciliations");
+    assert.equal(listA.status, 200);
+    assert.deepEqual(listA.body.data.map((row: { id: string }) => row.id), [reconciliationAId]);
+
+    const crossWorkspaceRead = await firstAgent.get(`/api/reconciliations/${reconciliationBId}`);
+    assert.equal(crossWorkspaceRead.status, 404);
+
+    const forgedWorkspaceCreate = await firstAgent.post("/api/reconciliations")
+      .set("Origin", trustedOrigin)
+      .send({ name: "Forged workspace", workspaceId: secondWorkspaceId });
+    assert.equal(forgedWorkspaceCreate.status, 400);
+
     // Workspace identifiers supplied by a caller are not used to select the
     // authenticated workspace; identity comes from the server-side session.
     const forgedWorkspaceSelection = await firstAgent
@@ -109,6 +130,14 @@ test("authentication lifecycle and workspace boundaries", async () => {
     const reconciliationB = await prisma.reconciliation.create({
       data: { workspaceId: workspaceB.id, name: "Reconciliation B" },
     });
+    const batchA = await prisma.importBatch.create({
+      data: {
+        reconciliationId: reconciliationA.id,
+        source: "POS",
+        originalFileName: "tenant-a.csv",
+        fileSha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+      },
+    });
     const batchB = await prisma.importBatch.create({
       data: {
         reconciliationId: reconciliationB.id,
@@ -117,19 +146,55 @@ test("authentication lifecycle and workspace boundaries", async () => {
         fileSha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
       },
     });
-
-    await assert.rejects(
-      prisma.transaction.create({
-        data: {
-          reconciliationId: reconciliationA.id,
-          importBatchId: batchB.id,
-          source: "POS",
-          currency: "IDR",
-          amountMinor: 1000n,
-          rawData: {},
-        },
-      }),
-    );
+    await assert.rejects(prisma.transaction.create({
+      data: {
+        reconciliationId: reconciliationA.id,
+        importBatchId: batchB.id,
+        source: "POS",
+        currency: "IDR",
+        amountMinor: 1000n,
+        rawData: {},
+      },
+    }));
+    const transactionA = await prisma.transaction.create({
+      data: {
+        reconciliationId: reconciliationA.id,
+        importBatchId: batchA.id,
+        source: "POS",
+        currency: "IDR",
+        amountMinor: 1000n,
+        rawData: {},
+      },
+    });
+    const transactionB = await prisma.transaction.create({
+      data: {
+        reconciliationId: reconciliationB.id,
+        importBatchId: batchB.id,
+        source: "POS",
+        currency: "IDR",
+        amountMinor: 1000n,
+        rawData: {},
+      },
+    });
+    await assert.rejects(prisma.matchResult.create({
+      data: {
+        reconciliationId: reconciliationA.id,
+        posTransactionId: transactionB.id,
+        status: "MATCHED",
+        ruleVersion: "test-v1",
+        evidence: {},
+      },
+    }));
+    const validMatch = await prisma.matchResult.create({
+      data: {
+        reconciliationId: reconciliationA.id,
+        posTransactionId: transactionA.id,
+        status: "UNMATCHED",
+        ruleVersion: "test-v1",
+        evidence: {},
+      },
+    });
+    assert.equal(validMatch.reconciliationId, reconciliationA.id);
   } finally {
     await cleanDatabase();
   }

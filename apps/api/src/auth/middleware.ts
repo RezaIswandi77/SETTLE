@@ -20,6 +20,12 @@ export function cookieOptions() {
   };
 }
 
+export function clearCookieOptions() {
+  const { maxAge, ...options } = cookieOptions();
+  void maxAge;
+  return options;
+}
+
 /**
  * Cookie-authenticated state-changing requests must originate from the
  * configured frontend origin. This is defense-in-depth alongside SameSite.
@@ -72,7 +78,7 @@ export async function requireAuth(request: Request, response: Response, next: Ne
       if (session) {
         await prisma.session.deleteMany({ where: { id: session.id } });
       }
-      response.clearCookie(SESSION_COOKIE, cookieOptions());
+      response.clearCookie(SESSION_COOKIE, clearCookieOptions());
       response.status(401).json({
         error: { code: "SESSION_EXPIRED", message: "Sesi berakhir. Silakan masuk kembali." },
       });

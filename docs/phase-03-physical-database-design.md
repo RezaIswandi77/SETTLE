@@ -1,6 +1,6 @@
 # Phase 03.1.2 — Physical Database Design
 
-Status: implemented on `feature/settle-foundation`; validation is pending GitHub Actions.
+Status: implemented and validated on `feature/settle-foundation` by GitHub Actions run #89.
 
 ## Scope
 
@@ -82,6 +82,21 @@ CI now runs this test after applying migrations to its ephemeral PostgreSQL 17 s
 - Currency exponent registry or minor-unit arithmetic.
 - Matching and investigation logic.
 
-## Validation status
+## Validation result
 
-The schema, migration, integration test, and CI workflow are committed. The CI run must complete successfully before this phase can be called validated. No claim of local Prisma validation, PostgreSQL execution, or test success is made before that result is observed.
+GitHub Actions run #89 completed successfully for commit `b23d63ef98daefbc77f0cae5909121ad541dcc9c`.
+
+- Dependency audit: 0 vulnerabilities.
+- Prisma schema validation: passed.
+- Prisma Client generation: passed (Prisma 6.19.3).
+- Both migrations applied to a clean PostgreSQL 17 database: passed.
+- Unit tests: 36 passed, 0 failed.
+- PostgreSQL integration test: 1 passed, 0 failed.
+- Typecheck: passed.
+- Build: passed.
+
+The integration test verifies exact decimal-text round trips for all six money groups and asserts database rejection for duplicate row numbers, duplicate idempotency keys, duplicate file hashes, inconsistent batch counters, malformed normalized decimal text, and cross-reconciliation transaction/batch references.
+
+The first integration-test hardening attempt failed because Node's `assert.rejects` object matcher does not inspect Prisma error properties as expected. The test now uses predicates and checks the underlying constraint message or Prisma error code. The final CI run validates the corrected test.
+
+This is remote CI validation on a clean PostgreSQL 17 instance. No local execution is claimed. The migration has not been applied to production.

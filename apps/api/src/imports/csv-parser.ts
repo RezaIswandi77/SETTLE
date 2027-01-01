@@ -28,6 +28,7 @@ export interface CsvDetectionResult {
   encoding: "UTF-8" | "unknown";
   bom: boolean;
   lineEnding: "CRLF" | "LF" | "CR" | "mixed" | "unknown";
+  quoteCharacter: '"' ;
   headerPresence: "requires_explicit_configuration";
   reason?: string;
 }
@@ -189,6 +190,7 @@ export function detectCsvDialect(sample: string): CsvDetectionResult {
     encoding: "UTF-8",
     bom,
     lineEnding,
+    quoteCharacter: '"',
     headerPresence: "requires_explicit_configuration",
     ...(!unique
       ? { reason: candidates.length === 0 ? "No delimiter could be identified conservatively." : "Multiple delimiters are plausible." }
@@ -204,6 +206,7 @@ function makeDetection(delimiter: CsvDelimiter | null, bom: boolean): CsvDetecti
     encoding: "UTF-8",
     bom,
     lineEnding: "unknown",
+    quoteCharacter: '"',
     headerPresence: "requires_explicit_configuration",
     ...(!delimiter ? { reason: "A delimiter must be supplied or detected from a representative sample." } : {}),
   };
@@ -456,6 +459,7 @@ export async function parseCsv(
     };
   } catch (error) {
     const fatal = classifyError(streamError ?? error);
+    if (fatal.code === "INVALID_UTF8") detection.encoding = "unknown";
     const status = fatal.code === "FILE_TOO_LARGE" || fatal.code === "TOO_MANY_ROWS" ||
       fatal.code === "TOO_MANY_COLUMNS" || fatal.code === "HEADER_TOO_LONG" ||
       fatal.code === "FIELD_TOO_LONG" || fatal.code === "RECORD_TOO_LARGE"

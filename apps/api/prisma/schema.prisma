@@ -7,11 +7,36 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum ImportSource { POS XENDIT }
-enum ImportStatus { PENDING VALIDATED COMPLETED FAILED }
-enum TransactionKind { SALE PAYMENT REFUND REVERSAL FEE TAX OTHER }
-enum MatchStatus { MATCHED UNMATCHED DISCREPANCY AMBIGUOUS }
-enum InvestigationStatus { OPEN UNDER_INVESTIGATION RESOLVED }
+enum ImportSource {
+  POS
+  XENDIT
+}
+enum ImportStatus {
+  PENDING
+  VALIDATED
+  COMPLETED
+  FAILED
+}
+enum TransactionKind {
+  SALE
+  PAYMENT
+  REFUND
+  REVERSAL
+  FEE
+  TAX
+  OTHER
+}
+enum MatchStatus {
+  MATCHED
+  UNMATCHED
+  DISCREPANCY
+  AMBIGUOUS
+}
+enum InvestigationStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  RESOLVED
+}
 
 model User {
   id           String            @id @default(cuid())

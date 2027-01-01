@@ -77,6 +77,8 @@ ALTER TABLE "Transaction"
   ADD COLUMN "sourceSettlementAt" TEXT,
   ADD COLUMN "sourceEstimatedSettlementAt" TEXT;
 
+DROP TYPE "TransactionKind";
+
 CREATE INDEX "Transaction_reconciliationId_providerTransactionId_idx"
   ON "Transaction"("reconciliationId", "providerTransactionId");
 
@@ -98,10 +100,10 @@ ALTER TABLE "ImportRow" ADD CONSTRAINT "ImportRow_positive_row_number_check"
 
 ALTER TABLE "Transaction" ADD CONSTRAINT "Transaction_amount_decimal_format_check"
   CHECK (
-    ("amountDecimal" IS NULL OR "amountDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$') AND
-    ("convertedDecimal" IS NULL OR "convertedDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$') AND
-    ("feeDecimal" IS NULL OR "feeDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$') AND
-    ("feeVatDecimal" IS NULL OR "feeVatDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$') AND
-    ("withholdingTaxDecimal" IS NULL OR "withholdingTaxDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$') AND
-    ("netAmountDecimal" IS NULL OR "netAmountDecimal" ~ '^-?[0-9]+(\\.[0-9]+)?$')
+    ("amountDecimal" IS NULL OR "amountDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$') AND
+    ("convertedDecimal" IS NULL OR "convertedDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$') AND
+    ("feeDecimal" IS NULL OR "feeDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$') AND
+    ("feeVatDecimal" IS NULL OR "feeVatDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$') AND
+    ("withholdingTaxDecimal" IS NULL OR "withholdingTaxDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$') AND
+    ("netAmountDecimal" IS NULL OR "netAmountDecimal" ~ '^-?[0-9]+(\.[0-9]+)?$')
   );

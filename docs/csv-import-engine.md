@@ -1,6 +1,6 @@
 # CSV Import Engine — Design Baseline
 
-Status: design baseline. No CSV parser, upload endpoint, or import persistence is implemented yet.
+Status: Phase 01 generic parser implementation in progress. Upload endpoint, source adapters, import preview workflow, and import persistence are not implemented.
 
 ## Scope and evidence status
 
@@ -150,3 +150,82 @@ G. Implement deterministic matching only after the POS amount semantics and the 
 - Xendit, Transactions Report: https://docs.xendit.co/docs/transactions-report
 - Xendit, Reports Overview: https://docs.xendit.co/docs/reports-overview
 - Xendit, Generate Report API: https://docs.xendit.co/apidocs/generate-report
+
+
+## Phase 01 — Generic CSV parser implementation
+
+### Implementation status
+
+The generic parser is implemented in \`apps/api/src/imports/csv-parser.ts\` and its behavior is covered by \`apps/api/src/imports/csv-parser.test.ts\`. This status is provisional until the latest commit passes the full GitHub Actions workflow.
+
+Implemented responsibilities:
+
+- Incremental byte-stream consumption through Node.js streams and \`csv-parse\`.
+- Strict UTF-8 decoding; UTF-8 BOM is supported and removed by the CSV parser. Other encodings are rejected, not guessed.
+- Conservative delimiter sample detection for comma, semicolon, tab, and pipe. A delimiter must still be supplied explicitly to the parser.
+- Explicit header mode (\`present\` or \`absent\`). Header presence is not inferred because a data row can look like a header.
+- Quoted fields, escaped double quotes, embedded delimiters, embedded newlines, empty values, Unicode, LF and CRLF.
+- Preservation of cell values as strings, logical record number, physical line end, and raw record text.
+- Structural validation for empty/duplicate headers and inconsistent field counts.
+- Structured result states and stable error codes.
+- Bounded input and output using configurable file, row, column, header, field and record limits.
+
+Not implemented:
+
+- File upload/storage, filename validation, MIME sniffing, checksum/idempotency, import staging or persistence.
+- POS/Xendit business adapters, column mapping, date/currency/money parsing, or transaction normalization.
+- Automatic detection of arbitrary legacy encodings, header presence, or provider-specific dialects.
+- Wall-clock parsing timeout or worker-thread isolation.
+
+### Library decision
+
+The parser uses \`csv-parse\` rather than a custom CSV grammar implementation. It provides a Node.js Transform Stream API and supports quoted fields, escaped quotes, embedded newlines, delimiter configuration and bounded record parsing. It is an ESM package with bundled TypeScript declarations and no declared runtime dependencies.
+
+The application owns policy and domain-neutral validation; the library owns CSV syntax. This keeps quoting and record-boundary correctness out of handwritten code.
+
+### Public contract
+
+\`parseCsv(input, config)\` accepts an \`AsyncIterable<Uint8Array>\` (including Node.js Readable streams) and requires:
+
+- \`delimiter\`: one of comma, semicolon, tab or pipe;
+- \`header\`: explicitly \`present\` or \`absent\`;
+- optional overrides for resource limits.
+
+The parser returns one of: \`success\`, \`success_with_warnings\`, \`ambiguous_configuration\`, \`invalid_input\`, \`resource_limit_exceeded\`, or \`parsing_failure\`.
+
+\`detectCsvDialect(sample)\` evaluates a representative decoded text sample. It returns candidate delimiters and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
+
+### Default resource limits
+
+| Limit | Default |
+|---|---:|
+| File bytes | 10 MiB |
+| Data rows (header excluded) | 10,000 |
+| Columns | 100 |
+| Header length | 256 UTF-16 code units |
+| Field length | 16 Ki UTF-16 code units |
+| Record size | 64 Ki (library record-size units) |
+
+The input stream is consumed incrementally, but the result currently materializes parsed records for the caller. The file-byte and row caps bound that materialization for the preview-oriented MVP. A future large-file processing path should consume records incrementally into a staging sink rather than return the entire record array.
+
+### Data integrity and security boundaries
+
+- Values are never cast to numbers, trimmed, locale-normalized or interpreted as money.
+- Empty strings remain empty strings; leading zeroes and decimal punctuation remain intact.
+- Formula-leading values are preserved on import. Spreadsheet formula neutralization belongs to a future export boundary.
+- Filenames are deliberately outside the parser API; upload/storage code must generate storage identifiers and never use an untrusted filename as a path.
+- Invalid UTF-8 and parser exceptions become structured failures; raw input is not included in error messages or logs.
+- The parser does not make a real-export compatibility claim for Xendit. The existing Xendit fixture remains synthetic and only tests parser behavior against a representative shape.
+
+### Test strategy and limitations
+
+The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, invalid UTF-8, and each configured resource limit.
+
+Property-based testing was not added in this phase. The core behavior is dominated by explicit syntax and limit contracts, and the selected CSV library already owns the grammar implementation. Adding a generator dependency before the parser contract stabilizes would increase maintenance cost without replacing the required example-based regression cases. Revisit property-based tests when adapters introduce richer invariants or a broader generated-input corpus.
+
+### Verification status
+
+- Implemented: parser module, typed result model, delimiter sampling, UTF-8 policy, resource limits, synthetic fixtures, parser test suite.
+- Pending verification: latest dependency lockfile, npm audit, parser test execution, typecheck, build, and complete CI run on the final commit.
+- Known limitation: output records are accumulated in memory within configured file/row caps; no streaming persistence sink exists yet.
+- Known limitation: delimiter detection is sample-based and deliberately conservative. It does not establish POS or Xendit schema compatibility.

@@ -184,7 +184,7 @@ export function detectCsvDialect(sample: string): CsvDetectionResult {
     status: unique && lineEnding !== "mixed" ? "detected" : "ambiguous",
     delimiter: unique && lineEnding !== "mixed" ? candidates[0] ?? null : null,
     candidates,
-    encoding: "unknown",
+    encoding: "UTF-8",
     bom,
     lineEnding,
     headerPresence: "requires_explicit_configuration",
@@ -241,11 +241,18 @@ async function* decodeUtf8(
   input: AsyncIterable<Uint8Array>,
   maxFileBytes: number,
   byteCounter: { value: number },
+  detection: CsvDetectionResult,
+  sample: { value: string },
 ): AsyncGenerator<string> {
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  let firstChunk = true;
   for await (const chunk of input) {
     if (!(chunk instanceof Uint8Array)) {
       throw new TypeError("CSV input chunks must be Uint8Array values.");
+    }
+    if (firstChunk) {
+      detection.bom = chunk.byteLength >= 3 && chunk[0] === 0xef && chunk[1] === 0xbb && chunk[2] === 0xbf;
+      firstChunk = false;
     }
     byteCounter.value += chunk.byteLength;
     if (byteCounter.value > maxFileBytes) {
@@ -253,6 +260,7 @@ async function* decodeUtf8(
     }
     try {
       const text = decoder.decode(chunk, { stream: true });
+      if (sample.value.length < 64 * 1024) sample.value += text.slice(0, 64 * 1024 - sample.value.length);
       if (text.length > 0) yield text;
     } catch {
       throw new TypeError("Invalid encoded data: expected UTF-8.");
@@ -260,6 +268,8 @@ async function* decodeUtf8(
   }
   try {
     const tail = decoder.decode();
+    if (sample.value.length < 64 * 1024) sample.value += tail.slice(0, 64 * 1024 - sample.value.length);
+    detection.lineEnding = lineEndingOf(sample.value);
     if (tail.length > 0) yield tail;
   } catch {
     throw new TypeError("Invalid encoded data: incomplete UTF-8 sequence.");
@@ -276,8 +286,8 @@ export async function parseCsv(
 ): Promise<CsvParseResult> {
   const limits: CsvParserLimits = { ...DEFAULT_LIMITS, ...config.limits };
   const byteCounter = { value: 0 };
-  const bom = false;
-  const detection = makeDetection(config.delimiter ?? null, bom);
+  const detection = makeDetection(config.delimiter ?? null, false);
+  const sample = { value: "" };
 
   if (!config.delimiter) {
     return {
@@ -308,12 +318,11 @@ export async function parseCsv(
     max_record_size: limits.maxRecordSize,
   });
 
-  const decoded = Readable.from(decodeUtf8(input, limits.maxFileBytes, byteCounter));
+  const decoded = Readable.from(decodeUtf8(input, limits.maxFileBytes, byteCounter, detection, sample));
   decoded.pipe(parser);
 
   let headers: string[] | null = null;
   let logicalRecordNumber = 0;
-  let physicalLine = 1;
   const records: CsvParsedRecord[] = [];
   const diagnostics: CsvDiagnostic[] = [];
 
@@ -361,7 +370,6 @@ export async function parseCsv(
           throw new CsvLimitError("HEADER_TOO_LONG", "CSV header exceeds the configured maximum length.", rowNumber, tooLongIndex);
         }
         headers = [...values];
-        physicalLine = physicalLineEnd + 1;
         continue;
       }
 
@@ -395,7 +403,6 @@ export async function parseCsv(
         values: [...values],
         rawRecord,
       });
-      physicalLine = physicalLineEnd + 1;
     }
 
     if (logicalRecordNumber === 0) {

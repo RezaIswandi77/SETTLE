@@ -194,3 +194,32 @@ test("handles LF and CRLF record endings", async () => {
   assert.equal(lf.status, "success");
   assert.equal(crlf.status, "success");
 });
+
+
+test("handles UTF-8 code points and BOM split across stream chunks", async () => {
+  const payload = Buffer.from("\uFEFFid,name\n1,東京\n", "utf8");
+  const bomChunks = [payload.subarray(0, 1), payload.subarray(1, 2), payload.subarray(2, 7), payload.subarray(7)];
+  const result = await parseCsv(Readable.from(bomChunks), { delimiter: ",", header: "present" });
+  assert.equal(result.status, "success");
+  if (result.status === "success") {
+    assert.equal(result.detection.bom, true);
+    assert.deepEqual(result.records[0]?.values, ["1", "東京"]);
+  }
+});
+
+test("supports headerless input when the caller explicitly configures it", async () => {
+  const result = await parse("001,100000\n002,0012500\n", { delimiter: ",", header: "absent" });
+  assert.equal(result.status, "success");
+  if (result.status === "success") {
+    assert.equal(result.headers, null);
+    assert.deepEqual(result.records.map((row) => row.values), [["001", "100000"], ["002", "0012500"]]);
+  }
+});
+
+test("rejects invalid parser limit configuration", async () => {
+  const result = await parse("a\n1\n", {
+    delimiter: ",", header: "present", limits: { maxRows: -1 },
+  });
+  assert.equal(result.status, "invalid_input");
+  if (result.status === "invalid_input") assert.equal(result.error.code, "INVALID_CONFIGURATION");
+});

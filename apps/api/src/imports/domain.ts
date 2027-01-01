@@ -53,4 +53,6 @@ export interface AdapterResult {
   status: "success" | "invalid_configuration" | "invalid_structure";
   rows: AdaptedRow[];
   diagnostics: RowDiagnostic[];
+  /** Set for POS output so a persisted import can identify the exact mapping profile version. */
+  mappingVersion?: string;
 }

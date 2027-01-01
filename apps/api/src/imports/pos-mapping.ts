@@ -21,7 +21,7 @@ export interface PosMappingConfig {
   sourceTimezone?: string;
 }
 
-const ALLOWED_KINDS = new Set(["PAYMENT", "SALE", "REFUND", "REVERSAL", "OTHER"]);
+const ALLOWED_KINDS = new Set(["PAYMENT", "REFUND", "REVERSAL", "OTHER"]);
 const OFFSET_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
 
 function read(values: string[], index: number): string | null {
@@ -98,14 +98,14 @@ export function mapPosRows(
     }
     if (!isCurrencyCode(currency)) {
       diagnostics.push(makeDiagnostic("POS_CURRENCY_INVALID", "error", record.rowNumber,
-        "Currency must be an explicit three-letter uppercase code.",
+        "Currency must be a three-letter uppercase code.",
         { column: config.columns.currency, canonicalField: "amount.currency" }));
     }
     if (!kind || !ALLOWED_KINDS.has(kind)) {
       diagnostics.push(makeDiagnostic("POS_KIND_UNMAPPED", "error", record.rowNumber,
-        "Transaction kind is not covered by the explicit mapping.",
+        "Transaction kind is not covered by the explicit payment-domain mapping.",
         { column: config.columns.transactionKind, canonicalField: "transactionKind",
-          suggestedCorrection: "Add an explicit mapping to PAYMENT, SALE, REFUND, REVERSAL or OTHER." }));
+          suggestedCorrection: "Map the source value explicitly to PAYMENT, REFUND, REVERSAL or OTHER. Do not equate an order/sale with a payment without verifying its semantics." }));
     }
 
     const statusRaw = read(record.values, index("transactionStatus"));
@@ -162,5 +162,5 @@ export function mapPosRows(
     };
   });
 
-  return { status: "success", rows, diagnostics: [] };
+  return { status: "success", rows, diagnostics: [], mappingVersion: config.mappingVersion };
 }

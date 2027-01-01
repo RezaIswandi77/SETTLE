@@ -12,6 +12,7 @@ const REQUIRED_HEADERS = [
 ] as const;
 
 const STATUSES = new Set(["FAILED", "PENDING", "SUCCESSFUL", "VOIDED"]);
+const SETTLEMENT_STATUSES = new Set(["PENDING", "SETTLED"]);
 const TYPES = new Set([
   "BATCH_DISBURSEMENT", "CHARGEBACK", "CHARGEBACK_REVERSAL", "DISBURSEMENT",
   "IN_PERSON_PAYMENT", "PAYMENT", "PLATFORM_FEE", "REFUND", "REVERSAL",
@@ -73,6 +74,7 @@ export function adaptXenditTransactionsReport(
     const kind = cell(record.values, headers, "Type")?.trim() ?? "";
     const currency = cell(record.values, headers, "Currency")?.trim() ?? "";
     const amountRaw = cell(record.values, headers, "Amount") ?? "";
+    const settlementStatus = cell(record.values, headers, "Settlement Status")?.trim() ?? "";
 
     if (!STATUSES.has(status)) {
       diagnostics.push(makeDiagnostic("XENDIT_STATUS_UNRECOGNIZED", "warning", record.rowNumber,
@@ -83,6 +85,11 @@ export function adaptXenditTransactionsReport(
       diagnostics.push(makeDiagnostic("XENDIT_TYPE_UNRECOGNIZED", "warning", record.rowNumber,
         "Unrecognized transaction type; original provider value is preserved.",
         { column: "Type", canonicalField: "transactionKind" }));
+    }
+    if (settlementStatus !== "" && !SETTLEMENT_STATUSES.has(settlementStatus)) {
+      diagnostics.push(makeDiagnostic("XENDIT_SETTLEMENT_STATUS_UNRECOGNIZED", "warning", record.rowNumber,
+        "Unrecognized settlement status; original provider value is preserved.",
+        { column: "Settlement Status", canonicalField: "settlementStatus" }));
     }
     if (!isCurrencyCode(currency)) {
       diagnostics.push(makeDiagnostic("XENDIT_CURRENCY_INVALID", "error", record.rowNumber,
@@ -96,8 +103,12 @@ export function adaptXenditTransactionsReport(
     }
 
     const settlementCurrency = cell(record.values, headers, "Settlement Currency")?.trim() || null;
-    const convertedCurrency = cell(record.values, headers, "Converted Currency")?.trim() || null;
-    const netCurrency = cell(record.values, headers, "Net Amount Currency")?.trim() || null;
+    const withholdingTaxRaw = cell(record.values, headers, "Withholding Tax Amount") ?? "";
+    if (withholdingTaxRaw.trim() !== "" && !settlementCurrency) {
+      diagnostics.push(makeDiagnostic("XENDIT_WITHHOLDING_CURRENCY_MISSING", "warning", record.rowNumber,
+        "Withholding tax is present but Settlement Currency is empty; its currency remains unknown.",
+        { column: "Settlement Currency", canonicalField: "withholdingTax.currency" }));
+    }
     const transaction: CanonicalTransaction = {
       source: "XENDIT",
       sourceRecordId: cell(record.values, headers, "Transaction ID") || null,
@@ -106,11 +117,10 @@ export function adaptXenditTransactionsReport(
       providerProductId: cell(record.values, headers, "Product ID") || null,
       transactionKind: kind || null,
       transactionStatus: status || null,
-      settlementStatus: cell(record.values, headers, "Settlement Status") || null,
+      settlementStatus: settlementStatus || null,
       amount: providerMoney(record.values, headers, "Amount", "Currency"),
       convertedAmount: providerMoney(record.values, headers, "Converted Amount", "Converted Currency"),
-      // The current field descriptions do not explicitly state fee/VAT currency.
-      // Keep currency null rather than inferring it from transaction or settlement currency.
+      // Current docs do not explicitly assign fee/VAT currency. Do not infer it.
       fee: providerMoney(record.values, headers, "Transaction Fee Amount", null, null),
       feeVat: providerMoney(record.values, headers, "Transaction VAT Amount", null, null),
       withholdingTax: providerMoney(record.values, headers, "Withholding Tax Amount", null, settlementCurrency),

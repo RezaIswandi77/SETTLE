@@ -62,11 +62,19 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
         amountCurrency: "IDR",
         amountDecimal: "1234.560",
         amountRaw: "1234.560",
+        convertedCurrency: "USD",
+        convertedDecimal: "0.078",
+        convertedRaw: "0.078",
         feeDecimal: "12.345",
         feeRaw: "12.345",
+        feeVatDecimal: "1.234",
+        feeVatRaw: "1.234",
+        withholdingTaxCurrency: "IDR",
+        withholdingTaxDecimal: "0.123",
+        withholdingTaxRaw: "0.123",
         netAmountCurrency: "IDR",
-        netAmountDecimal: "1222.215",
-        netAmountRaw: "1222.215",
+        netAmountDecimal: "1220.858",
+        netAmountRaw: "1220.858",
         sourceCreatedAt: "2027-01-02 10:11:12",
         sourceTimezone: "Asia/Jakarta",
         rawData: { Amount: "1234.560" },
@@ -74,8 +82,11 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
     });
 
     assert.equal(transaction.amountDecimal, "1234.560");
+    assert.equal(transaction.convertedDecimal, "0.078");
     assert.equal(transaction.feeDecimal, "12.345");
-    assert.equal(transaction.netAmountDecimal, "1222.215");
+    assert.equal(transaction.feeVatDecimal, "1.234");
+    assert.equal(transaction.withholdingTaxDecimal, "0.123");
+    assert.equal(transaction.netAmountDecimal, "1220.858");
     assert.equal(transaction.sourceCreatedAt, "2027-01-02 10:11:12");
 
     await assert.rejects(
@@ -88,6 +99,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           diagnostics: [],
         },
       }),
+      { code: "P2002" },
     );
 
     await assert.rejects(
@@ -102,6 +114,22 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           requestFingerprint: "different-fingerprint",
         },
       }),
+      { code: "P2002" },
+    );
+
+    await assert.rejects(
+      prisma.importBatch.create({
+        data: {
+          reconciliationId,
+          source: "XENDIT",
+          status: "RECEIVED",
+          originalFileName: "duplicate-file.csv",
+          fileSha256: "a".repeat(64),
+          idempotencyKey: `different-key-${suffix}`,
+          requestFingerprint: "different-file-request",
+        },
+      }),
+      { code: "P2002" },
     );
 
     await assert.rejects(
@@ -118,6 +146,20 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           rejectedCount: 0,
         },
       }),
+      { code: "P2004" },
+    );
+
+    await assert.rejects(
+      prisma.transaction.create({
+        data: {
+          reconciliationId,
+          importBatchId: batchId,
+          source: "XENDIT",
+          amountDecimal: "12.3.4",
+          rawData: {},
+        },
+      }),
+      { code: "P2004" },
     );
 
     await assert.rejects(
@@ -129,6 +171,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           rawData: {},
         },
       }),
+      { code: "P2003" },
     );
   } finally {
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });

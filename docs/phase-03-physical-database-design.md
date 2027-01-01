@@ -22,7 +22,7 @@ The database enum is now `RECEIVED`, `PREVIEW_READY`, `COMMITTED`, `FAILED`, and
 
 ### Canonical transaction persistence
 
-The old `currency`, `amountMinor`, `kind`, `paymentStatus`, and `occurredAt` fields are removed. The replacement preserves:
+The old `currency`, `amountMinor`, `kind`, `paymentStatus`, and `occurredAt` fields are retained as nullable deprecated compatibility fields so existing transaction records are not destroyed. New canonical writes use the replacement fields below. The replacement preserves:
 
 - Source and provider identifiers.
 - Transaction kind, payment status, and settlement status as separate source semantics.

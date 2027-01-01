@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import request from "supertest";
-import { prisma } from "../../lib/prisma.js";
-import { app } from "../../app.js";
+import { prisma } from "../lib/prisma.js";
+import { app } from "../app.js";
 
 const trustedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 

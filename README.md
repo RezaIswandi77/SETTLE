@@ -31,7 +31,7 @@ Persyaratan: Node.js 20+, npm 10+, Docker.
 
 1. Salin `.env.example` menjadi `.env`.
 2. Jalankan PostgreSQL: `docker compose up -d`.
-3. Instal dependency: `npm install`.
+3. Instal dependency: `npm ci`.
 4. Generate Prisma Client: `npm run db:generate`.
 5. Terapkan migrasi: `npm run db:deploy` (database kosong) atau `npm run db:migrate` untuk pengembangan.
 6. Jalankan aplikasi: `npm run dev`.
@@ -62,3 +62,12 @@ Password di-hash dengan bcrypt cost 12 dan dibatasi maksimum 72 byte UTF-8 agar 
 ## CI
 
 GitHub Actions menjalankan Prisma validation, generate client, migration ke PostgreSQL bersih, TypeScript typecheck, dan build pada push ke branch fitur/main serta pull request ke main. Repository belum memiliki lockfile npm; CI saat ini menggunakan `npm install`, sehingga dependency resolution belum sepenuhnya reproducible.
+
+
+## Workspace authorization
+
+Business resources must be queried with the workspace ID derived from the authenticated session. Request-supplied workspace IDs are not authorization inputs. Reconciliation detail reads return 404 for both missing and foreign-workspace resources. MatchResult transaction references use composite database foreign keys so linked transactions must belong to the same reconciliation.
+
+## CSV Import Engine
+
+The initial POS/Xendit import design is documented in docs/csv-import-engine.md. It is a design baseline, not an implemented parser. Exact Xendit CSV fields and amount/date semantics remain pending inspection of a sanitized real export.

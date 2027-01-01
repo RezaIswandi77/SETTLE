@@ -219,13 +219,13 @@ The input stream is consumed incrementally, but the result currently materialize
 
 ### Test strategy and limitations
 
-The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, invalid UTF-8, and each configured resource limit.
+The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, formula-leading value preservation, invalid UTF-8, and each configured resource limit.
 
 Property-based testing was not added in this phase. The core behavior is dominated by explicit syntax and limit contracts, and the selected CSV library already owns the grammar implementation. Adding a generator dependency before the parser contract stabilizes would increase maintenance cost without replacing the required example-based regression cases. Revisit property-based tests when adapters introduce richer invariants or a broader generated-input corpus.
 
 ### Verification status
 
 - Implemented: parser module, typed result model, delimiter sampling, UTF-8 policy, resource limits, synthetic fixtures, parser test suite.
-- Pending verification: latest dependency lockfile, npm audit, parser test execution, typecheck, build, and complete CI run on the final commit.
+- Dependency lockfile is synchronized through a temporary GitHub Actions workflow; the temporary workflow removed itself after committing the lockfile. Pending verification: npm audit, parser test execution, typecheck, build, and complete CI run on the final commit.
 - Known limitation: output records are accumulated in memory within configured file/row caps; no streaming persistence sink exists yet.
 - Known limitation: delimiter detection is sample-based and deliberately conservative. It does not establish POS or Xendit schema compatibility.

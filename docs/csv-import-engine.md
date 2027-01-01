@@ -1,6 +1,6 @@
 # CSV Import Engine — Design Baseline
 
-Status: Phase 01 generic parser implementation in progress. Upload endpoint, source adapters, import preview workflow, and import persistence are not implemented.
+Status: Phase 01 generic parser is implemented. Phase 02 POS mapping and current Xendit Transactions Report adapters are implemented on the feature branch. Upload endpoint, import preview workflow, and import persistence are not implemented.
 
 ## Scope and evidence status
 
@@ -12,7 +12,7 @@ Evidence must be kept separate:
 - **Not verified from a downloaded file:** exact byte-level CSV behavior, including header spelling/case, column ordering for a specific export, delimiter, quoting, encoding/BOM, line endings, empty-value representation, and optional-column behavior.
 - **Synthetic fixtures:** may be created from documented field names to build parser and adapter tests. They are test inputs only and must never be represented as real Xendit exports.
 
-The current documented Transactions Report is the first Xendit source to support. Prefer the latest documented report format (Version 2 where the export/API asks for a report version). Do not silently accept an older report version as equivalent: version and field differences must be recorded with the import.
+The current documented Transactions Report format (introduced July 2026) is the first Xendit source supported by the Phase 02 adapter. It is distinct from the legacy API report VERSION_2 layout. Do not treat the two layouts as interchangeable. The adapter requires the current report's identifying/default headers and preserves unrecognized additional columns.
 
 ## Product workflow
 
@@ -38,21 +38,11 @@ The current documented Transactions Report is the first Xendit source to support
 9. Preserve rejected-row diagnostics; record parser, adapter and mapping versions, report version, checksum and counts.
 10. Treat same reconciliation/source/checksum retries as idempotent, including concurrent attempts.
 
-## Canonical transaction contract — current baseline
+## Canonical transaction contract — Phase 02
 
-- source: POS or XENDIT
-- sourceRecordId: stable provider row/transaction identifier when present
-- reference: nullable, not presumed unique
-- currency: validated ISO 4217 code for the primary transaction amount
-- amountMinor: exact integer minor units for the primary transaction amount, using the currency exponent and an explicit source decimal parser
-- kind: SALE, PAYMENT, REFUND, REVERSAL, FEE, TAX or OTHER
-- paymentStatus and settlementStatus: distinct fields
-- occurredAt and sourceTimezone: explicit timestamp interpretation
-- rawData: original row values retained as evidence
+The implemented contract is defined in `apps/api/src/imports/domain.ts`. It retains provider/source identity, reference, transaction kind, payment status and settlement status separately; separate money values for amount, converted amount, fee, VAT, withholding tax and net amount; distinct lifecycle timestamps; source timezone; and raw header/value pairs.
 
-**Important limitation:** `amountMinor` currently represents one primary amount only. It must not be used as a container for gross amount, converted amount, fee, VAT, withholding tax, net amount and payout/settlement amount simultaneously.
-
-Do not use JavaScript floating-point `number` for financial arithmetic. Parse decimal text exactly. For any normalized monetary value, retain its currency alongside it and apply the ISO 4217 minor-unit exponent only when that value's currency is known. Preserve the original source string for auditability and reprocessing.
+Each money value stores its currency (nullable where the source documentation does not establish it), canonical decimal text and exact original source text. JavaScript floating-point values are not used. POS decimal normalization requires explicit decimal and optional grouping separators. Xendit fee/VAT currency is deliberately left null rather than inferred; withholding tax uses Settlement Currency and Net Amount uses Net Amount Currency.
 
 ### Xendit financial fields
 
@@ -91,9 +81,9 @@ Payment completion and settlement completion are separate events. A successful p
 
 **Generic CSV parser:** handles bytes, encoding policy, CSV syntax, header extraction, row numbering, limits and raw cell preservation. It does not interpret business meaning.
 
-**POS adapter:** user-configured, versioned column mapping and POS-specific normalization. Mapping belongs to a workspace/source profile and must be revalidated when headers change. Do not hard-code one POS vendor's column names.
+**POS adapter:** implemented as a user-configured, versioned exact-header mapping and explicit value mapping. It does not assume one POS vendor's schema. Persistence of mapping profiles and workspace ownership is not implemented.
 
-**Xendit adapter:** maps the documented Transactions Report fields into canonical staging records. It must record report version and preserve provider-specific values. It must not assume exact byte-level export behavior until a real downloaded report is inspected.
+**Xendit adapter:** implemented for the current documented Transactions Report field layout, not legacy API VERSION_2. It preserves provider-specific values and raw fields. It does not claim byte-level compatibility until a real downloaded report is inspected.
 
 Both adapters emit the same canonical staging contract and structured row issues. Matching policy is a separate domain concern and must not be hidden inside CSV parsing.
 

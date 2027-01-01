@@ -156,7 +156,7 @@ G. Implement deterministic matching only after the POS amount semantics and the 
 
 ### Implementation status
 
-The generic parser is implemented in \`apps/api/src/imports/csv-parser.ts\` and its behavior is covered by \`apps/api/src/imports/csv-parser.test.ts\`. This status is provisional until the latest commit passes the full GitHub Actions workflow.
+The generic parser is implemented in \`apps/api/src/imports/csv-parser.ts\` and its behavior is covered by \`apps/api/src/imports/csv-parser.test.ts\`. Phase 01 sign-off requires a successful full GitHub Actions run for the current branch HEAD; this implementation does not imply real-export compatibility.
 
 Implemented responsibilities:
 
@@ -193,7 +193,7 @@ The application owns policy and domain-neutral validation; the library owns CSV 
 
 The parser returns one of: \`success\`, \`success_with_warnings\`, \`ambiguous_configuration\`, \`invalid_input\`, \`resource_limit_exceeded\`, or \`parsing_failure\`.
 
-\`detectCsvDialect(sample)\` evaluates a representative decoded text sample. It returns candidate delimiters and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
+\`detectCsvDialect(sample)\` evaluates a representative decoded text sample up to 64 KiB. It returns candidate delimiters, the fixed double-quote convention and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
 
 ### Default resource limits
 
@@ -219,13 +219,13 @@ The input stream is consumed incrementally, but the result currently materialize
 
 ### Test strategy and limitations
 
-The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, formula-leading value preservation, invalid UTF-8, and each configured resource limit.
+The parser tests cover quoted commas, escaped quotes, embedded newlines, semicolon dialect, Unicode, empty cells/records, BOM, malformed quoting, duplicate/empty headers, inconsistent columns, empty/header-only files, leading zeroes, financial-like text preservation, formula-leading value preservation, invalid UTF-8, split UTF-8/BOM stream chunks, explicit headerless input, bounded dialect samples, and each configured resource limit.
 
 Property-based testing was not added in this phase. The core behavior is dominated by explicit syntax and limit contracts, and the selected CSV library already owns the grammar implementation. Adding a generator dependency before the parser contract stabilizes would increase maintenance cost without replacing the required example-based regression cases. Revisit property-based tests when adapters introduce richer invariants or a broader generated-input corpus.
 
 ### Verification status
 
 - Implemented: parser module, typed result model, delimiter sampling, UTF-8 policy, resource limits, synthetic fixtures, parser test suite.
-- Dependency lockfile is synchronized through a temporary GitHub Actions workflow; the temporary workflow removed itself after committing the lockfile. Pending verification: npm audit, parser test execution, typecheck, build, and complete CI run on the final commit.
+- Dependency lockfile is synchronized through a temporary GitHub Actions workflow; the temporary workflow removed itself after committing the lockfile.\n- Validation gate: the GitHub Actions run attached to the latest branch HEAD is authoritative for dependency audit, Prisma validation/generation/migration, test suite, typecheck and build. This document does not independently claim that gate has passed.
 - Known limitation: output records are accumulated in memory within configured file/row caps; no streaming persistence sink exists yet.
 - Known limitation: delimiter detection is sample-based and deliberately conservative. It does not establish POS or Xendit schema compatibility.

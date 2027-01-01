@@ -130,3 +130,21 @@ ALTER TABLE "MatchResult" ADD CONSTRAINT "MatchResult_xenditTransactionId_fkey"
   FOREIGN KEY ("xenditTransactionId") REFERENCES "Transaction"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "InvestigationNote" ADD CONSTRAINT "InvestigationNote_matchResultId_fkey"
   FOREIGN KEY ("matchResultId") REFERENCES "MatchResult"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Composite transaction identity lets MatchResult prove that linked rows belong
+-- to the same reconciliation, not merely that each transaction ID exists.
+CREATE UNIQUE INDEX "Transaction_id_reconciliationId_key"
+  ON "Transaction"("id", "reconciliationId");
+
+ALTER TABLE "MatchResult" DROP CONSTRAINT "MatchResult_posTransactionId_fkey";
+ALTER TABLE "MatchResult" DROP CONSTRAINT "MatchResult_xenditTransactionId_fkey";
+
+ALTER TABLE "MatchResult" ADD CONSTRAINT "MatchResult_posTransactionId_reconciliationId_fkey"
+  FOREIGN KEY ("posTransactionId", "reconciliationId")
+  REFERENCES "Transaction"("id", "reconciliationId")
+  ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "MatchResult" ADD CONSTRAINT "MatchResult_xenditTransactionId_reconciliationId_fkey"
+  FOREIGN KEY ("xenditTransactionId", "reconciliationId")
+  REFERENCES "Transaction"("id", "reconciliationId")
+  ON DELETE RESTRICT ON UPDATE CASCADE;

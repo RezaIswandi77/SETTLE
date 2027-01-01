@@ -174,3 +174,19 @@ test("parses a synthetic generic POS fixture without assuming a vendor schema", 
   assert.equal(result.records[0]?.values[0], "001");
   assert.equal(result.records[1]?.values[3], "Baris kedua\nmasih bagian dari catatan");
 });
+
+
+test("preserves formula-leading cell text without import-time rewriting", async () => {
+  const result = await parse('value\n"=HYPERLINK(""https://example.invalid"")"\n');
+  assert.equal(result.status, "success");
+  if (result.status === "success") {
+    assert.equal(result.records[0]?.values[0], '=HYPERLINK("https://example.invalid")');
+  }
+});
+
+test("handles LF and CRLF record endings", async () => {
+  const lf = await parse("a,b\n1,2\n");
+  const crlf = await parse("a,b\r\n1,2\r\n");
+  assert.equal(lf.status, "success");
+  assert.equal(crlf.status, "success");
+});

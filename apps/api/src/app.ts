@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { authRouter } from "./auth/routes.js";
 import { requireTrustedOrigin } from "./auth/middleware.js";
+import { reconciliationRouter } from "./workspaces/routes.js";
 
 export const app = express();
 
@@ -21,6 +22,7 @@ app.get("/health", (_request, response) => {
 });
 
 app.use("/api/auth", requireTrustedOrigin, authRouter);
+app.use("/api/reconciliations", requireTrustedOrigin, reconciliationRouter);
 
 app.use((_request, response) => {
   response.status(404).json({

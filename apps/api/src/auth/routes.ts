@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { cookieOptions, requireAuth } from "./middleware.js";
+import { clearCookieOptions, cookieOptions, requireAuth } from "./middleware.js";
 import { authLimiter } from "./protection.js";
 import {
   createSessionToken,
@@ -143,7 +143,7 @@ authRouter.post("/logout", async (request, response, next) => {
     if (typeof token === "string") {
       await prisma.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
     }
-    response.clearCookie(SESSION_COOKIE, cookieOptions());
+    response.clearCookie(SESSION_COOKIE, clearCookieOptions());
     response.status(204).end();
   } catch (error) {
     next(error);

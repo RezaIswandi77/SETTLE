@@ -151,7 +151,7 @@ test("preserves a UTF-8 BOM policy and rejects invalid UTF-8", async () => {
 test("parses the existing synthetic Xendit fixture without asserting provider byte compatibility", async () => {
   const { readFile } = await import("node:fs/promises");
   const { fileURLToPath } = await import("node:url");
-  const path = fileURLToPath(new URL("../../test/fixtures/xendit-transactions-report-v2.synthetic.csv", import.meta.url));
+  const path = fileURLToPath(new URL("../../test/fixtures/xendit-transactions-report-current.synthetic.csv", import.meta.url));
   const content = await readFile(path);
   const result = await parseCsv(Readable.from([content]), { delimiter: ",", header: "present" });
   assert.equal(result.status, "success");

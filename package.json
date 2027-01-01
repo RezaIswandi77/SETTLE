@@ -11,7 +11,8 @@
     "typecheck": "npm run typecheck --workspace @settle/api && npm run typecheck --workspace @settle/web",
     "db:generate": "npm run db:generate --workspace @settle/api",
     "db:migrate": "npm run db:migrate --workspace @settle/api",
-    "db:deploy": "npm run db:deploy --workspace @settle/api"
+    "db:deploy": "npm run db:deploy --workspace @settle/api",
+    "test": "node --import tsx --test apps/api/src/auth/security.test.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

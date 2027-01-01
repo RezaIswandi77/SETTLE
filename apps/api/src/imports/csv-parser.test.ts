@@ -45,6 +45,7 @@ test("detects a unique delimiter but never infers header presence", () => {
   assert.equal(detection.status, "detected");
   assert.equal(detection.delimiter, ";");
   assert.equal(detection.lineEnding, "CRLF");
+  assert.equal(detection.quoteCharacter, '"' );
   assert.equal(detection.headerPresence, "requires_explicit_configuration");
 });
 
@@ -141,7 +142,10 @@ test("preserves a UTF-8 BOM policy and rejects invalid UTF-8", async () => {
   const invalidBytes = Readable.from([Buffer.from([0x61, 0x2c, 0x62, 0x0a, 0xff, 0x0a])]);
   const invalid = await parseCsv(invalidBytes, { delimiter: ",", header: "present" });
   assert.equal(invalid.status, "invalid_input");
-  if (invalid.status === "invalid_input") assert.equal(invalid.error.code, "INVALID_UTF8");
+  if (invalid.status === "invalid_input") {
+    assert.equal(invalid.error.code, "INVALID_UTF8");
+    assert.equal(invalid.detection.encoding, "unknown");
+  }
 });
 
 test("parses the existing synthetic Xendit fixture without asserting provider byte compatibility", async () => {

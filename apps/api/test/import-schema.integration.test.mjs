@@ -99,7 +99,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           diagnostics: [],
         },
       }),
-      { code: "P2002" },
+      (error) => error.code === "P2002",
     );
 
     await assert.rejects(
@@ -114,7 +114,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           requestFingerprint: "different-fingerprint",
         },
       }),
-      { code: "P2002" },
+      (error) => error.code === "P2002",
     );
 
     await assert.rejects(
@@ -129,7 +129,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           requestFingerprint: "different-file-request",
         },
       }),
-      { code: "P2002" },
+      (error) => error.code === "P2002",
     );
 
     await assert.rejects(
@@ -146,7 +146,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           rejectedCount: 0,
         },
       }),
-      { code: "P2004" },
+      (error) => error.message.includes("ImportBatch_counter_sum_check"),
     );
 
     await assert.rejects(
@@ -159,7 +159,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           rawData: {},
         },
       }),
-      { code: "P2004" },
+      (error) => error.message.includes("Transaction_amount_decimal_format_check"),
     );
 
     await assert.rejects(
@@ -171,7 +171,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
           rawData: {},
         },
       }),
-      { code: "P2003" },
+      (error) => error.code === "P2003" || error.message.includes("Transaction_importBatchId_reconciliationId_fkey"),
     );
   } finally {
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });

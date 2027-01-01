@@ -67,6 +67,8 @@ jobs:
         run: npm run db:deploy
       - name: Unit tests
         run: npm test
+      - name: PostgreSQL import schema integration tests
+        run: node --test apps/api/test/*.integration.test.mjs
       - name: Typecheck
         run: npm run typecheck
       - name: Build

@@ -198,7 +198,8 @@ test("handles LF and CRLF record endings", async () => {
 
 test("handles UTF-8 code points and BOM split across stream chunks", async () => {
   const payload = Buffer.from("\uFEFFid,name\n1,東京\n", "utf8");
-  const bomChunks = [payload.subarray(0, 1), payload.subarray(1, 2), payload.subarray(2, 7), payload.subarray(7)];
+  const tokyoOffset = payload.indexOf(Buffer.from("東", "utf8"));
+  const bomChunks = [payload.subarray(0, 1), payload.subarray(1, 2), payload.subarray(2, tokyoOffset + 1), payload.subarray(tokyoOffset + 1)];
   const result = await parseCsv(Readable.from(bomChunks), { delimiter: ",", header: "present" });
   assert.equal(result.status, "success");
   if (result.status === "success") {
@@ -222,4 +223,11 @@ test("rejects invalid parser limit configuration", async () => {
   });
   assert.equal(result.status, "invalid_input");
   if (result.status === "invalid_input") assert.equal(result.error.code, "INVALID_CONFIGURATION");
+});
+
+
+test("bounds sample-based dialect detection", () => {
+  const detection = detectCsvDialect("a,b\n1,2\n" + "x".repeat(64 * 1024));
+  assert.equal(detection.status, "ambiguous");
+  assert.match(detection.reason ?? "", /64 KiB/);
 });

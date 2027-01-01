@@ -156,14 +156,14 @@ G. Implement deterministic matching only after the POS amount semantics and the 
 
 ### Implementation status
 
-The generic parser is implemented in \`apps/api/src/imports/csv-parser.ts\` and its behavior is covered by \`apps/api/src/imports/csv-parser.test.ts\`. Phase 01 sign-off requires a successful full GitHub Actions run for the current branch HEAD; this implementation does not imply real-export compatibility.
+The generic parser is implemented in `apps/api/src/imports/csv-parser.ts` and its behavior is covered by `apps/api/src/imports/csv-parser.test.ts`. Phase 01 sign-off requires a successful full GitHub Actions run for the current branch HEAD; this implementation does not imply real-export compatibility.
 
 Implemented responsibilities:
 
-- Incremental byte-stream consumption through Node.js streams and \`csv-parse\`.
+- Incremental byte-stream consumption through Node.js streams and `csv-parse`.
 - Strict UTF-8 decoding; UTF-8 BOM is supported and removed by the CSV parser. Other encodings are rejected, not guessed.
 - Conservative delimiter sample detection for comma, semicolon, tab, and pipe. A delimiter must still be supplied explicitly to the parser.
-- Explicit header mode (\`present\` or \`absent\`). Header presence is not inferred because a data row can look like a header.
+- Explicit header mode (`present` or `absent`). Header presence is not inferred because a data row can look like a header.
 - Quoted fields, escaped double quotes, embedded delimiters, embedded newlines, empty values, Unicode, LF and CRLF.
 - Preservation of cell values as strings, logical record number, physical line end, and raw record text.
 - Structural validation for empty/duplicate headers and inconsistent field counts.
@@ -179,21 +179,21 @@ Not implemented:
 
 ### Library decision
 
-The parser uses \`csv-parse\` rather than a custom CSV grammar implementation. It provides a Node.js Transform Stream API and supports quoted fields, escaped quotes, embedded newlines, delimiter configuration and bounded record parsing. It is an ESM package with bundled TypeScript declarations and no declared runtime dependencies.
+The parser uses `csv-parse` rather than a custom CSV grammar implementation. It provides a Node.js Transform Stream API and supports quoted fields, escaped quotes, embedded newlines, delimiter configuration and bounded record parsing. It is an ESM package with bundled TypeScript declarations and no declared runtime dependencies.
 
 The application owns policy and domain-neutral validation; the library owns CSV syntax. This keeps quoting and record-boundary correctness out of handwritten code.
 
 ### Public contract
 
-\`parseCsv(input, config)\` accepts an \`AsyncIterable<Uint8Array>\` (including Node.js Readable streams) and requires:
+`parseCsv(input, config)` accepts an `AsyncIterable<Uint8Array>` (including Node.js Readable streams) and requires:
 
-- \`delimiter\`: one of comma, semicolon, tab or pipe;
-- \`header\`: explicitly \`present\` or \`absent\`;
+- `delimiter`: one of comma, semicolon, tab or pipe;
+- `header`: explicitly `present` or `absent`;
 - optional overrides for resource limits.
 
-The parser returns one of: \`success\`, \`success_with_warnings\`, \`ambiguous_configuration\`, \`invalid_input\`, \`resource_limit_exceeded\`, or \`parsing_failure\`.
+The parser returns one of: `success`, `success_with_warnings`, `ambiguous_configuration`, `invalid_input`, `resource_limit_exceeded`, or `parsing_failure`.
 
-\`detectCsvDialect(sample)\` evaluates a representative decoded text sample up to 64 KiB. It returns candidate delimiters, the fixed double-quote convention and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
+`detectCsvDialect(sample)` evaluates a representative decoded text sample up to 64 KiB. It returns candidate delimiters, the fixed double-quote convention and line-ending information, but never claims to infer header presence. It intentionally does not emit a numeric confidence score because no calibrated statistical basis exists.
 
 ### Default resource limits
 

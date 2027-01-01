@@ -35,7 +35,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(registered.status, 201);
     assert.equal(registered.body.user.email, firstEmail);
     assert.ok(registered.body.workspace.id);
-    assert.match(registered.headers["set-cookie"] ?? "", /settle_session=/);
+    assert.ok(String(registered.headers["set-cookie"] ?? "").includes("settle_session="));
     const firstWorkspaceId = registered.body.workspace.id as string;
 
     const me = await firstAgent.get("/api/auth/me");

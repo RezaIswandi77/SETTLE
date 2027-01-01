@@ -18,7 +18,7 @@ test("parses quoted commas, escaped quotes and embedded newlines without shiftin
 
 test("preserves exact financial-like strings and leading zeroes", async () => {
   const result = await parse('amount\n100000\n0012500\n"1.234,56"\n1234.56\n-500.00\n');
-  assert.equal(result.status, "success");
+  assert.equal(result.status, "success", JSON.stringify(result));
   if (result.status !== "success") return;
   assert.deepEqual(result.records.map((row) => row.values[0]), [
     "100000", "0012500", "1.234,56", "1234.56", "-500.00",

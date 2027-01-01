@@ -59,7 +59,7 @@ model Reconciliation {
   name           String
   workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   importBatches  ImportBatch[]
-  transactions   Transaction[]
+  // Transactions are reached through their import batches.
   matchResults   MatchResult[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt

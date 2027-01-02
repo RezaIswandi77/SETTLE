@@ -16,7 +16,7 @@ async function authorizedReconciliation(request:any,response:any){
 matchingRouter.post("/",async(request,response,next)=>{
  try{
   const reconciliation=await authorizedReconciliation(request,response);if(!reconciliation)return;
-  const transactions=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,source:{in:["POS","XENDIT"]}},
+  const transactions=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,source:{in:["POS","XENDIT"]},importBatch:{status:"COMMITTED"}},
    select:{id:true,source:true,reference:true,transactionKind:true,transactionStatus:true,settlementStatus:true,amountCurrency:true,amountDecimal:true}});
   const result=buildMatchingResults(transactions);
   if(result.posTransactionCount===0||result.xenditTransactionCount===0){

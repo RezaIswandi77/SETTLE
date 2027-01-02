@@ -30,7 +30,7 @@ export function useImportController(options: Options) {
     if (!file) throw new Error("Pilih file CSV terlebih dahulu.");
     return {
       "Content-Type": "application/octet-stream", "X-Import-Source": source,
-      "X-Csv-Delimiter": delimiter === "\\t" ? "tab" : delimiter, "X-Csv-Header": headerMode,
+      "X-Csv-Delimiter": delimiter === "\t" ? "tab" : delimiter, "X-Csv-Header": headerMode,
       "X-Import-File-Name": encodeURIComponent(file.name),
     };
   }

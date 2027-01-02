@@ -119,7 +119,7 @@ export function adaptXenditTransactionsReport(
       }
       if (raw.trim() !== "" && item.currencyHeader) {
         const fieldCurrency = cell(record.values, headers, item.currencyHeader)?.trim() ?? "";
-        if (!isCurrencyCode(fieldCurrency)) {
+        if (!(item.field === "withholdingTax" && fieldCurrency === "") && !isCurrencyCode(fieldCurrency)) {
           diagnostics.push(makeDiagnostic("XENDIT_MONEY_CURRENCY_INVALID", "error", record.rowNumber,
             "A populated financial amount must have a valid three-letter currency code.",
             { column: item.currencyHeader, canonicalField: item.field + ".currency" }));

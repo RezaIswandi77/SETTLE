@@ -14,7 +14,6 @@ docker compose up -d
 npm ci
 npm run db:generate
 set -a && . ./.env && set +a
-set -a && . ./.env && set +a
 DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
 npm run dev
 ```
@@ -34,6 +33,7 @@ DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:migrate
 After the migration has been generated, verify it from a clean database with:
 
 ```sh
+set -a && . ./.env && set +a
 DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
 ```
 

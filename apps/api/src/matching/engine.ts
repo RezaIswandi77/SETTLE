@@ -66,7 +66,7 @@ export function buildMatchingResults(input: MatchingTransaction[]): MatchingResu
     const posCandidates=posGroups.get(reference)??[], providerCandidates=xenditGroups.get(reference)??[];
     if(providerCandidates.length===0){decisions.push(makeDecision(row.id,null,"UNMATCHED",reference,"NO_PROVIDER_CANDIDATE"));continue;}
     if(posCandidates.length!==1||providerCandidates.length!==1){
-      const candidateIds=[...posCandidates.map(item=>item.id),...providerCandidates.map(item=>item.id)].slice(0,100);
+      const candidateIds=[...posCandidates.slice(0,50).map(item=>item.id),...providerCandidates.slice(0,50).map(item=>item.id)];
       decisions.push(makeDecision(row.id,null,"AMBIGUOUS",reference,"REFERENCE_NOT_UNIQUE",{
         candidateIds,candidateCount:posCandidates.length+providerCandidates.length
       }));continue;

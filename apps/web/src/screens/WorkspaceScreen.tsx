@@ -1,8 +1,10 @@
 import { fieldLabels } from "../constants.js";
 import type { SettleController } from "../hooks/useSettleController.js";
+
 type Props = { controller: SettleController };
+
 export function WorkspaceScreen({ controller }: Props) {
-  const { account, mode, busy, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, setSelectedMatchingRun, setMatchingResults, setSelectedInvestigation, loadBatchHistory, loadMatchingRuns, loadReportSummary, loadInvestigationCases, createReconciliation, resetFile, inspectFile, openBatch } = controller;
+  const { account, mode, email, busy, message, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, rowFilter, setRowFilter, matchingRuns, selectedMatchingRun, setSelectedMatchingRun, matchingResults, setMatchingResults, matchingPage, matchingPageCount, investigationCases, selectedInvestigation, setSelectedInvestigation, investigationNote, setInvestigationNote, resolutionCode, setResolutionCode, resolutionNote, setResolutionNote, reportSummary, loadBatchHistory, loadMatchingRuns, loadMatchingPage, openMatchingRun, runMatching, loadReportSummary, exportTransactionsCsv, loadInvestigationCases, openInvestigation, createInvestigation, addInvestigationNote, changeInvestigationStatus, resolveInvestigation, createReconciliation, resetFile, inspectFile, loadRows, openBatch, confirmBatch, createPreview } = controller;
   return <>
 
       <section className="dashboard-heading">
@@ -63,6 +65,134 @@ export function WorkspaceScreen({ controller }: Props) {
                   <div className="wide-field"><label htmlFor="status-map">Mapping status (JSON, opsional)</label><textarea id="status-map" rows={2} placeholder={'{"<nilai POS persis>":"SUCCESSFUL"}'} value={statusMapText} onChange={(event) => setStatusMapText(event.target.value)} /></div>
                 </div>
                 <p className="hint">Jangan memetakan status order menjadi status pembayaran tanpa memastikan arti datanya. Nilai sumber harus cocok persis dengan mapping.</p>
-          
+              </>}
+              {source === "XENDIT" && <p className="hint">Adapter memeriksa struktur Transactions Report saat ini. File legacy atau struktur yang tidak lengkap akan ditolak; fixture pengembangan bukan bukti kompatibilitas dengan ekspor akun nyata.</p>}
+              <button className="button" disabled={busy || (source === "POS" && (!mapping.amount || !mapping.currency || !mapping.transactionKind || !kindMapText.trim()))} onClick={createPreview}>
+                {busy ? "Menyimpan preview…" : "Buat import preview"}
+              </button>
+            </div>}
+            {batch && <section className="batch-result">
+              <div className="section-title"><div><p className="eyebrow">IMPORT BATCH / {batch.id.slice(0, 10)}</p><h3>{batch.originalFileName}</h3></div><span className="status-pill">{batch.status}</span></div>
+              <div className="metrics">
+                <div><strong>{batch.rowCount}</strong><span>Total baris</span></div>
+                <div className="accepted"><strong>{batch.acceptedCount}</strong><span>Accepted</span></div>
+                <div className="review"><strong>{batch.reviewCount}</strong><span>Needs review</span></div>
+                <div className="rejected"><strong>{batch.rejectedCount}</strong><span>Rejected</span></div>
+              </div>
+              <p className="hint">Data masih berada di staging preview. Belum ada transaksi yang ditulis ke ledger.</p>
+              {batch.status === "PREVIEW_READY" && <button className="button" disabled={busy || batch.acceptedCount === 0 || Boolean(batch.expiresAt && new Date(batch.expiresAt).getTime() <= Date.now())} onClick={() => void confirmBatch(batch.id)}>
+                {busy ? "Menyimpan…" : "Konfirmasi " + batch.acceptedCount + " baris ACCEPTED"}
+              </button>}
+              {batch.status === "COMMITTED" && <p className="hint">Import telah dikonfirmasi. Baris ACCEPTED sudah tersimpan sebagai transaksi kanonis.</p>}
+              <div className="section-title"><h3>Baris hasil import</h3><select aria-label="Filter hasil import" value={rowFilter} onChange={async (event) => { const value = event.target.value; setRowFilter(value); await loadRows(batch.id, value); }}><option value="ALL">Semua status</option><option value="ACCEPTED">Accepted</option><option value="NEEDS_REVIEW">Needs review</option><option value="REJECTED">Rejected</option></select></div>
+              <div className="rows-list">
+                {rows.map((row) => <article className="import-row" key={row.id}>
+                  <div className="row-heading"><strong>Baris {row.rowNumber}</strong><span className={`outcome ${row.outcome.toLowerCase()}`}>{row.outcome.replace("_", " ")}</span></div>
+                  <p className="raw-preview">{Object.entries(row.rawData).slice(0, 5).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>
+                  {row.diagnostics.length > 0 && <ul className="diagnostics">{row.diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}-${index}`}><strong>{diagnostic.code}</strong> — {diagnostic.message}{diagnostic.suggestedCorrection ? ` ${diagnostic.suggestedCorrection}` : ""}</li>)}</ul>}
+                </article>)}
+                {rows.length === 0 && <p className="muted small">Tidak ada baris pada filter ini.</p>}
+              </div>
+            </section>}
+          </>}
+
+          <section className="matching-panel">
+            <div className="section-title"><div><p className="eyebrow">RECONCILIATION / STEP 04</p><h3>Deterministic matching</h3></div>
+              <button className="button compact" disabled={busy} onClick={() => void runMatching()}>{busy ? "Memproses…" : "Jalankan matching"}</button>
+            </div>
+            <p className="hint">Rule: exact reference + currency + decimal amount. Hanya transaksi pembayaran POS dan pembayaran Xendit berstatus SUCCESSFUL yang menjadi kandidat. Tidak ada fuzzy match atau amount-only match.</p>
+            {matchingRuns.length > 0 && <div className="import-history">
+              {matchingRuns.map((run) => <button key={run.id} className="history-item" onClick={() => void openMatchingRun(run.id)}>
+                <span><strong>{run.ruleVersion}</strong><small>{new Date(run.startedAt).toLocaleString("id-ID")}</small></span>
+                <span className="history-counts">M {run.matchedCount} · U {run.unmatchedCount} · D {run.discrepancyCount} · A {run.ambiguousCount}</span>
+              </button>)}
+            </div>}
+
+
+            <section className="report-panel">
+              <div className="section-title"><div><p className="eyebrow">STEP 06</p><h3>Laporan rekonsiliasi</h3></div>
+                <div className="top-actions"><button className="quiet-button" onClick={() => void loadReportSummary()}>Refresh</button><button className="button compact" disabled={busy} onClick={() => void exportTransactionsCsv()}>Unduh CSV</button></div>
+              </div>
+              {reportSummary && <>
+                <p className="hint">{reportSummary.totalTransactions} transaksi kanonis · {reportSummary.legacyExcludedCount} data legacy tanpa nominal kanonis dikecualikan. Total dikelompokkan per mata uang; tidak ada konversi lintas mata uang.</p>
+                <div className="rows-list">
+                  {reportSummary.totals.map((row,index) => <article className="import-row" key={row.source + "-" + row.currency + "-" + row.transactionKind + "-" + row.transactionStatus + "-" + index}>
+                    <div className="row-heading"><strong>{row.source} · {row.currency ?? "Currency tidak tersedia"}</strong><small>{row.transactionKind ?? "Jenis tidak tersedia"} · {row.transactionStatus ?? "Status tidak tersedia"}</small></div>
+                    <p className="raw-preview">{row.transactionCount} transaksi · {row.amountCount} nominal valid · Total {row.totalAmount ?? "—"}{row.invalidAmountCount > 0 ? " · " + row.invalidAmountCount + " nominal invalid" : ""}</p>
+                  </article>)}
+                </div>
+                <p className="hint">Investigasi: {reportSummary.investigations.map((item) => item.status + " " + item.count).join(" · ") || "Belum ada kasus"}.</p>
+              </>}
+            </section>
+            {matchingResults.some((item) => item.status !== "MATCHED") && <div className="investigation-panel">
+              <div className="section-title"><div><p className="eyebrow">STEP 05</p><h3>Investigasi selisih</h3></div></div>
+              <div className="rows-list">
+                {matchingResults.filter((item) => item.status !== "MATCHED").map((item) => {
+                  const existingCase = investigationCases.find((entry) => entry.matchResultId === item.id);
+                  return <article className="import-row" key={item.id}>
+                    <div className="row-heading"><strong>{item.evidence.reference ?? "Tanpa reference"}</strong><span className={"outcome " + item.status.toLowerCase()}>{item.status}</span></div>
+                    <p className="raw-preview">{item.evidence.reason}</p>
+                    {existingCase
+                      ? <button className="quiet-button" onClick={() => void openInvestigation(existingCase.id)}>Buka kasus · {existingCase.status}</button>
+                      : <button className="button compact" disabled={busy} onClick={() => void createInvestigation(item.id)}>Buat kasus investigasi</button>}
+                  </article>;
+                })}
+              </div>
+              {selectedInvestigation && <div className="investigation-detail">
+                <div className="section-title"><div><p className="eyebrow">CASE / {selectedInvestigation.id.slice(0, 10)}</p><h3>{selectedInvestigation.status}</h3></div></div>
+                <div className="event-list">
+                  {selectedInvestigation.events.map((event) => <article className="import-row" key={event.id}>
+                    <div className="row-heading"><strong>{event.eventType}</strong><small>{new Date(event.createdAt).toLocaleString("id-ID")} · {event.actor.email}</small></div>
+                    {event.note && <p className="raw-preview">{event.note}</p>}
+                    {event.resolutionCode && <p className="raw-preview">Resolution: {event.resolutionCode}</p>}
+                  </article>)}
+                </div>
+                {selectedInvestigation.status !== "RESOLVED" && <>
+                  <label htmlFor="investigation-note">Catatan investigasi</label>
+                  <textarea id="investigation-note" rows={3} value={investigationNote} onChange={(event) => setInvestigationNote(event.target.value)} placeholder="Catat bukti atau temuan investigasi…" />
+                  <button className="button compact" disabled={busy || !investigationNote.trim()} onClick={() => void addInvestigationNote()}>Tambah catatan</button>
+                  <button className="quiet-button" disabled={busy} onClick={() => void changeInvestigationStatus(selectedInvestigation.status === "OPEN" ? "UNDER_INVESTIGATION" : "OPEN")}>
+                    {selectedInvestigation.status === "OPEN" ? "Mulai investigasi" : "Kembalikan ke OPEN"}
+                  </button>
+                  <div className="resolution-form">
+                    <label htmlFor="resolution-code">Kode resolusi</label>
+                    <select id="resolution-code" value={resolutionCode} onChange={(event) => setResolutionCode(event.target.value)}>
+                      <option value="DATA_ENTRY_ERROR">DATA_ENTRY_ERROR</option><option value="MISSING_PROVIDER_RECORD">MISSING_PROVIDER_RECORD</option>
+                      <option value="DUPLICATE_SOURCE_RECORD">DUPLICATE_SOURCE_RECORD</option><option value="AMOUNT_DIFFERENCE_CONFIRMED">AMOUNT_DIFFERENCE_CONFIRMED</option>
+                      <option value="PROVIDER_DELAY">PROVIDER_DELAY</option><option value="REFUND_OR_REVERSAL">REFUND_OR_REVERSAL</option><option value="OTHER">OTHER</option>
+                    </select>
+                    <label htmlFor="resolution-note">Penjelasan resolusi (minimal 10 karakter)</label>
+                    <textarea id="resolution-note" rows={3} value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} placeholder="Jelaskan bukti dan keputusan manusia…" />
+                    <button className="button" disabled={busy || resolutionNote.trim().length < 10} onClick={() => void resolveInvestigation()}>Tandai resolved</button>
+                  </div>
+                </>}
+                {selectedInvestigation.status === "RESOLVED" && <p className="hint">Kasus telah diselesaikan. Riwayat audit tetap tersedia dan tidak dapat diubah.</p>}
+              </div>}
+            </div>}
+            {selectedMatchingRun && <div className="batch-result">
+              <div className="metrics">
+                <div><strong>{selectedMatchingRun.matchedCount}</strong><span>Matched</span></div>
+                <div><strong>{selectedMatchingRun.unmatchedCount}</strong><span>Unmatched</span></div>
+                <div><strong>{selectedMatchingRun.discrepancyCount}</strong><span>Discrepancy</span></div>
+                <div><strong>{selectedMatchingRun.ambiguousCount}</strong><span>Ambiguous</span></div>
+              </div>
+              <div className="rows-list">
+                {matchingResults.map((item) => <article className="import-row" key={item.id}>
+                  <div className="row-heading"><strong>{item.evidence.reference ?? "Tanpa reference"}</strong><span className={"outcome " + item.status.toLowerCase()}>{item.status}</span></div>
+                  <p className="raw-preview">{item.evidence.reason} · POS: {item.posTransactionId ?? "—"} · Xendit: {item.xenditTransactionId ?? "—"}</p>
+                  {item.evidence.comparison && <p className="raw-preview">Nominal: {item.evidence.comparison.amount.pos ?? "—"} / {item.evidence.comparison.amount.provider ?? "—"} · Currency: {item.evidence.comparison.currency.pos ?? "—"} / {item.evidence.comparison.currency.provider ?? "—"} · Settlement: {item.evidence.comparison.settlementStatus ?? "—"}</p>}
+                </article>)}
+                {matchingPageCount > 1 && <div className="top-actions" aria-label="Pagination hasil matching">
+                  <button className="quiet-button" disabled={matchingPage <= 1} onClick={() => void loadMatchingPage(selectedMatchingRun.id, matchingPage - 1)}>Sebelumnya</button>
+                  <span className="hint">Halaman {matchingPage} dari {matchingPageCount}</span>
+                  <button className="quiet-button" disabled={matchingPage >= matchingPageCount} onClick={() => void loadMatchingPage(selectedMatchingRun.id, matchingPage + 1)}>Berikutnya</button>
+                </div>}
+              </div>
+            </div>}
+          </section>
+          {message && <p className="notice" role="status">{message}</p>}
+        </section>
+      </section>
+
   </>;
 }

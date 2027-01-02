@@ -13,7 +13,7 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
   const batchId = `it_batch_${suffix}`;
 
   try {
-    const role = await prisma.$queryRawUnsafe("SELECT rolsuper, has_table_privilege(current_user, 'InvestigationEvent', 'TRUNCATE') AS can_truncate FROM pg_roles WHERE rolname = current_user");
+    const role = await prisma.$queryRawUnsafe("SELECT rolsuper, has_table_privilege(current_user, 'public."InvestigationEvent"', 'TRUNCATE') AS can_truncate FROM pg_roles WHERE rolname = current_user");
     assert.equal(role[0]?.rolsuper, false, "API database role must not be a PostgreSQL superuser");
     assert.equal(role[0]?.can_truncate, false, "API database role must not have TRUNCATE privilege");
     assert.equal(role[0]?.can_truncate, false, "API database role must not have TRUNCATE privilege");

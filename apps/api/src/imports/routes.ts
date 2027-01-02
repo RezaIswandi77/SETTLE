@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
-import express, { Router, type Request, type Response, type NextFunction } from "express";
+import express, { Router, type Request, type Response } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { getWorkspaceScope } from "../workspaces/scope.js";
 import { parseCsv, type CsvDelimiter, type CsvHeaderMode } from "./csv-parser.js";
-import type { AdaptedRow, CanonicalTransaction, ImportSource } from "./domain.js";
+import type { AdaptedRow, ImportSource } from "./domain.js";
 import { mapPosRows, type PosMappingConfig } from "./pos-mapping.js";
 import { adaptXenditTransactionsReport } from "./xendit-transactions-report.js";
 
@@ -369,5 +369,3 @@ importRouter.get("/:batchId/rows", async (request, response, next) => {
   } catch (error) { next(error); }
 });
 
-void (null as unknown as CanonicalTransaction);
-void (null as unknown as NextFunction);

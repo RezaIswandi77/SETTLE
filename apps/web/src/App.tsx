@@ -46,6 +46,7 @@ export default function App() {
   const [groupSeparator, setGroupSeparator] = useState<"" | "," | "." | " " | "_">("");
   const [sourceTimezone, setSourceTimezone] = useState("");
   const [batch, setBatch] = useState<ImportBatch | null>(null);
+  const [batchHistory, setBatchHistory] = useState<ImportBatch[]>([]);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [rowFilter, setRowFilter] = useState("ALL");
 
@@ -58,10 +59,19 @@ export default function App() {
     return payload;
   }
 
+  async function loadBatchHistory(reconciliationId = selectedId) {
+    if (!reconciliationId) { setBatchHistory([]); return; }
+    const result = await api(`/api/reconciliations/${reconciliationId}/imports`) as unknown as { data: ImportBatch[] };
+    setBatchHistory(result.data);
+  }
+
   async function loadReconciliations() {
     const result = await api("/api/reconciliations") as { data: Reconciliation[] };
     setReconciliations(result.data);
-    if (!selectedId && result.data[0]) setSelectedId(result.data[0].id);
+    if (!selectedId && result.data[0]) {
+      setSelectedId(result.data[0].id);
+      await loadBatchHistory(result.data[0].id);
+    }
   }
 
   useEffect(() => {
@@ -71,7 +81,10 @@ export default function App() {
         setMessage("");
         const result = await api("/api/reconciliations") as { data: Reconciliation[] };
         setReconciliations(result.data);
-        if (result.data[0]) setSelectedId(result.data[0].id);
+        if (result.data[0]) {
+          setSelectedId(result.data[0].id);
+          await loadBatchHistory(result.data[0].id);
+        }
       })
       .catch(() => setMessage(""));
   }, []);
@@ -93,7 +106,7 @@ export default function App() {
     try { await api("/api/auth/logout", { method: "POST" }); }
     finally {
       setAccount(null); setMode("login"); setReconciliations([]); setSelectedId("");
-      setBatch(null); setRows([]); setInspection(null);
+      setBatch(null); setRows([]); setBatchHistory([]); setInspection(null); setBatchHistory([]);
     }
   }
 
@@ -119,7 +132,7 @@ export default function App() {
   function uploadHeaders() {
     if (!file) throw new Error("Pilih file CSV terlebih dahulu.");
     return {
-      "Content-Type": file.type || "application/octet-stream",
+      "Content-Type": "application/octet-stream",
       "X-Import-Source": source,
       "X-Csv-Delimiter": delimiter === "\t" ? "tab" : delimiter,
       "X-Csv-Header": headerMode,
@@ -149,6 +162,16 @@ export default function App() {
     setRows(result.data);
   }
 
+  async function openBatch(batchId: string) {
+    if (!selectedId) return;
+    try {
+      const result = await api(`/api/reconciliations/${selectedId}/imports/${batchId}`) as unknown as { data: ImportBatch };
+      setBatch(result.data);
+      setRowFilter("ALL");
+      await loadRows(batchId, "ALL");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka batch."); }
+  }
+
   async function createPreview() {
     if (!selectedId || !file || !inspection) { setMessage("Periksa file terlebih dahulu."); return; }
     setBusy(true); setMessage(""); setBatch(null); setRows([]);
@@ -173,6 +196,7 @@ export default function App() {
       }) as { data: ImportBatch };
       setBatch(result.data);
       await loadRows(result.data.id, "ALL");
+      await loadBatchHistory(selectedId);
       setMessage("Preview berhasil disimpan. Belum ada transaksi yang dimasukkan ke ledger.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuat preview."); }
     finally { setBusy(false); }
@@ -226,6 +250,13 @@ export default function App() {
         <section className="main-panel">
           {!selectedId ? <div className="empty-state"><h2>Mulai dari rekonsiliasi</h2><p>Buat rekonsiliasi baru di panel kiri.</p></div> : <>
             <div className="panel-heading"><div><p className="eyebrow">IMPORT WORKFLOW / STEP 01</p><h2>Unggah file transaksi</h2></div><span className="status-pill">STAGING</span></div>
+            {batchHistory.length > 0 && <div className="import-history">
+              <div className="section-title"><h3>Import sebelumnya</h3><span>20 batch terbaru</span></div>
+              {batchHistory.map((item) => <button key={item.id} className="history-item" onClick={() => openBatch(item.id)}>
+                <span><strong>{item.originalFileName}</strong><small>{item.source} · {new Date(item.createdAt).toLocaleString("id-ID")}</small></span>
+                <span className="history-counts">{item.acceptedCount}/{item.rowCount} accepted</span>
+              </button>)}
+            </div>}
             <div className="form-grid">
               <div><label htmlFor="source">Sumber data</label><select id="source" value={source} onChange={(event) => { setSource(event.target.value as "POS" | "XENDIT"); setInspection(null); setBatch(null); setRows([]); }}><option value="POS">POS / sumber eksternal</option><option value="XENDIT">Xendit Transactions Report</option></select></div>
               <div><label htmlFor="delimiter">Pemisah kolom</label><select id="delimiter" value={delimiter} onChange={(event) => { setDelimiter(event.target.value); setInspection(null); setBatch(null); }}><option value=",">Koma (,)</option><option value=";">Titik koma (;)</option><option value="|">Pipe (|)</option><option value="\t">Tab</option></select></div>

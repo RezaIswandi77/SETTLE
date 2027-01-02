@@ -45,7 +45,7 @@ function makeDecision(posId: string | null, xenditId: string | null, status: Mat
   const candidateCount = extras?.candidateCount;
   return { posTransactionId: posId, xenditTransactionId: xenditId, status,
     evidence: { algorithmVersion: MATCHING_RULE_VERSION, reference, reason,
-      ...(candidateIds ? { candidateIds, candidateCount, candidateIdsTruncated: candidateCount !== undefined && candidateCount > candidateIds.length } : {}),
+      ...(candidateIds ? { candidateIds, ...(candidateCount !== undefined ? { candidateCount } : {}), ...(candidateCount !== undefined ? { candidateIdsTruncated: candidateCount > candidateIds.length } : {}) } : {}),
       ...(extras?.comparison ? { comparison: extras.comparison } : {}) } };
 }
 export function buildMatchingResults(input: MatchingTransaction[]): MatchingResult {

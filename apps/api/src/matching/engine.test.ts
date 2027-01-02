@@ -38,5 +38,6 @@ test("bounds ambiguous candidate evidence and handles 10,000 rows without quadra
  assert.equal(result.ambiguousCount,5000);
  assert.equal(result.decisions[0]?.evidence.candidateCount,10000);
  assert.equal(result.decisions[0]?.evidence.candidateIds?.length,100);
+ assert.ok(result.decisions[0]?.evidence.candidateIds?.some(id=>id.startsWith("x-")));
  assert.equal(result.decisions[0]?.evidence.candidateIdsTruncated,true);
 });

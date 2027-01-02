@@ -13,6 +13,8 @@ type ImportBatch = {
   id: string; source: string; status: string; originalFileName: string; rowCount: number;
   acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
+type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
+type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
 type ImportRow = {
   id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;
   canonicalData: unknown; diagnostics: { code: string; severity: string; message: string; suggestedCorrection: string | null }[];
@@ -49,6 +51,9 @@ export default function App() {
   const [batchHistory, setBatchHistory] = useState<ImportBatch[]>([]);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [rowFilter, setRowFilter] = useState("ALL");
+  const [matchingRuns, setMatchingRuns] = useState<MatchingRun[]>([]);
+  const [selectedMatchingRun, setSelectedMatchingRun] = useState<MatchingRun | null>(null);
+  const [matchingResults, setMatchingResults] = useState<MatchingResultRow[]>([]);
 
   async function api(path: string, init: RequestInit = {}) {
     const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
@@ -65,12 +70,46 @@ export default function App() {
     setBatchHistory(result.data);
   }
 
+
+  async function loadMatchingRuns(reconciliationId = selectedId) {
+    if (!reconciliationId) { setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); return; }
+    const result = await api("/api/reconciliations/" + reconciliationId + "/matching-runs") as unknown as { data: MatchingRun[] };
+    setMatchingRuns(result.data);
+  }
+
+  async function openMatchingRun(runId: string) {
+    if (!selectedId) return;
+    try {
+      const result = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + runId + "/results?page=1&pageSize=100") as unknown as { data: MatchingResultRow[] };
+      const run = matchingRuns.find((item) => item.id === runId);
+      if (run) setSelectedMatchingRun(run);
+      setMatchingResults(result.data);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka hasil matching."); }
+  }
+
+  async function runMatching() {
+    if (!selectedId) return;
+    setBusy(true); setMessage("");
+    try {
+      const result = await api("/api/reconciliations/" + selectedId + "/matching-runs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+      }) as unknown as { data: MatchingRun };
+      setSelectedMatchingRun(result.data);
+      const rows = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + result.data.id + "/results?page=1&pageSize=100") as unknown as { data: MatchingResultRow[] };
+      setMatchingResults(rows.data);
+      await loadMatchingRuns(selectedId);
+      setMessage("Matching selesai. Hasil disimpan sebagai snapshot; transaksi sumber tidak diubah.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Matching gagal dijalankan."); }
+    finally { setBusy(false); }
+  }
+
   async function loadReconciliations() {
     const result = await api("/api/reconciliations") as { data: Reconciliation[] };
     setReconciliations(result.data);
     if (!selectedId && result.data[0]) {
       setSelectedId(result.data[0].id);
       await loadBatchHistory(result.data[0].id);
+      await loadMatchingRuns(result.data[0].id);
     }
   }
 
@@ -84,6 +123,7 @@ export default function App() {
         if (result.data[0]) {
           setSelectedId(result.data[0].id);
           await loadBatchHistory(result.data[0].id);
+          await loadMatchingRuns(result.data[0].id);
         }
       })
       .catch(() => setMessage(""));
@@ -106,7 +146,7 @@ export default function App() {
     try { await api("/api/auth/logout", { method: "POST" }); }
     finally {
       setAccount(null); setMode("login"); setReconciliations([]); setSelectedId("");
-      setBatch(null); setRows([]); setBatchHistory([]); setInspection(null); setBatchHistory([]);
+      setBatch(null); setRows([]); setBatchHistory([]); setInspection(null); setBatchHistory([]); setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]);
     }
   }
 
@@ -257,7 +297,7 @@ export default function App() {
             <button className="button compact" disabled={busy}>Buat</button>
           </form>
           <div className="reconciliation-list">
-            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); }}>
+            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); void loadMatchingRuns(item.id); setSelectedMatchingRun(null); setMatchingResults([]); }}>
               <span>{item.name}</span><small>{new Date(item.createdAt).toLocaleDateString("id-ID")}</small>
             </button>)}
             {reconciliations.length === 0 && <p className="muted small">Belum ada rekonsiliasi. Buat satu untuk memulai.</p>}
@@ -334,6 +374,34 @@ export default function App() {
               </div>
             </section>}
           </>}
+
+          <section className="matching-panel">
+            <div className="section-title"><div><p className="eyebrow">RECONCILIATION / STEP 04</p><h3>Deterministic matching</h3></div>
+              <button className="button compact" disabled={busy} onClick={() => void runMatching()}>{busy ? "Memproses…" : "Jalankan matching"}</button>
+            </div>
+            <p className="hint">Rule: exact reference + currency + decimal amount. Hanya transaksi pembayaran POS dan pembayaran Xendit berstatus SUCCESSFUL yang menjadi kandidat. Tidak ada fuzzy match atau amount-only match.</p>
+            {matchingRuns.length > 0 && <div className="import-history">
+              {matchingRuns.map((run) => <button key={run.id} className="history-item" onClick={() => void openMatchingRun(run.id)}>
+                <span><strong>{run.ruleVersion}</strong><small>{new Date(run.startedAt).toLocaleString("id-ID")}</small></span>
+                <span className="history-counts">M {run.matchedCount} · U {run.unmatchedCount} · D {run.discrepancyCount} · A {run.ambiguousCount}</span>
+              </button>)}
+            </div>}
+            {selectedMatchingRun && <div className="batch-result">
+              <div className="metrics">
+                <div><strong>{selectedMatchingRun.matchedCount}</strong><span>Matched</span></div>
+                <div><strong>{selectedMatchingRun.unmatchedCount}</strong><span>Unmatched</span></div>
+                <div><strong>{selectedMatchingRun.discrepancyCount}</strong><span>Discrepancy</span></div>
+                <div><strong>{selectedMatchingRun.ambiguousCount}</strong><span>Ambiguous</span></div>
+              </div>
+              <div className="rows-list">
+                {matchingResults.map((item) => <article className="import-row" key={item.id}>
+                  <div className="row-heading"><strong>{item.evidence.reference ?? "Tanpa reference"}</strong><span className={"outcome " + item.status.toLowerCase()}>{item.status}</span></div>
+                  <p className="raw-preview">{item.evidence.reason} · POS: {item.posTransactionId ?? "—"} · Xendit: {item.xenditTransactionId ?? "—"}</p>
+                  {item.evidence.comparison && <p className="raw-preview">Nominal: {item.evidence.comparison.amount.pos ?? "—"} / {item.evidence.comparison.amount.provider ?? "—"} · Currency: {item.evidence.comparison.currency.pos ?? "—"} / {item.evidence.comparison.currency.provider ?? "—"} · Settlement: {item.evidence.comparison.settlementStatus ?? "—"}</p>}
+                </article>)}
+              </div>
+            </div>}
+          </section>
           {message && <p className="notice" role="status">{message}</p>}
         </section>
       </section>

@@ -25,7 +25,7 @@ Pekerjaan aktif berada di branch **feature/settle-foundation**. Branch **main** 
 ### Belum diimplementasikan
 
 - Konfirmasi import atomik dan persistence baris ACCEPTED ke tabel Transaction.
-- Reconciliation matching engine.
+- Deterministic matching berbasis exact reference, currency, dan decimal amount dengan immutable run snapshots.
 - Discrepancy investigation dan resolution workflow.
 - Audit trail operasional dan reporting.
 - Expiry worker untuk menandai batch preview kedaluwarsa secara terjadwal.

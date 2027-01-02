@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMatchingResults, MATCHING_RULE_VERSION, type MatchingTransaction } from "./engine.js";
 function tx(overrides: Partial<MatchingTransaction> & Pick<MatchingTransaction,"id"|"source">): MatchingTransaction {
- return {id:overrides.id,source:overrides.source,reference:"ORDER-1",transactionKind:"PAYMENT",
- transactionStatus:overrides.source==="POS"?null:"SUCCESSFUL",settlementStatus:overrides.source==="XENDIT"?"PENDING":null,
- amountCurrency:"IDR",amountDecimal:"100.00",...overrides};
+ const {id,source,...rest}=overrides;
+ return {id,source,reference:"ORDER-1",transactionKind:"PAYMENT",
+ transactionStatus:source==="POS"?null:"SUCCESSFUL",settlementStatus:source==="XENDIT"?"PENDING":null,
+ amountCurrency:"IDR",amountDecimal:"100.00",...rest};
 }
 test("matches exact reference, currency and decimal without float conversion",()=>{
  const r=buildMatchingResults([tx({id:"p",source:"POS",amountDecimal:"00100.0000"}),tx({id:"x",source:"XENDIT",amountDecimal:"100"})]);

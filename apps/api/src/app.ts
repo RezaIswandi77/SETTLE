@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { authRouter } from "./auth/routes.js";
 import { requireTrustedOrigin } from "./auth/middleware.js";
 import { reconciliationRouter } from "./workspaces/routes.js";
+import { importRouter } from "./imports/routes.js";
 
 export const app = express();
 
@@ -23,6 +24,7 @@ app.get("/health", (_request, response) => {
 
 app.use("/api/auth", requireTrustedOrigin, authRouter);
 app.use("/api/reconciliations", requireTrustedOrigin, reconciliationRouter);
+app.use("/api/reconciliations/:reconciliationId/imports", requireTrustedOrigin, importRouter);
 
 app.use((_request, response) => {
   response.status(404).json({
@@ -36,6 +38,10 @@ app.use((
   response: express.Response,
   _next: express.NextFunction,
 ) => {
+  if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
+    response.status(413).json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Ukuran file melebihi batas 10 MiB." } });
+    return;
+  }
   console.error(error);
   response.status(500).json({
     error: { code: "INTERNAL_SERVER_ERROR", message: "Terjadi kesalahan pada server." },

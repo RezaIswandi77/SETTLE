@@ -51,3 +51,20 @@ The application is a small TypeScript monorepo with two deployable applications:
 - Matching input is bounded to 20,000 eligible rows per reconciliation to avoid unbounded memory use.
 - Preview expiry is lazy rather than scheduler-driven; this avoids a worker dependency but means stale rows are not proactively cleaned.
 - Authentication rate limiting is process-local and must be replaced with shared storage before horizontal scaling.
+
+## Frontend feature boundaries
+
+The web application is organized as a feature-oriented client. Each feature owns its HTTP service and React workflow controller:
+
+- `features/auth/`: session lookup, login, registration, and logout.
+- `features/reconciliations/`: reconciliation list and creation API.
+- `features/imports/`: CSV inspection, preview, batch history, row filtering, and confirmation.
+- `features/matching/`: matching run creation, history, and paginated results.
+- `features/investigations/`: case creation, detail, notes, status changes, and resolution.
+- `features/reports/`: report summary and CSV download.
+
+A feature service is the only frontend module that knows its endpoint paths, HTTP methods, request headers, and payload serialization. Feature controllers own feature state and coordinate the service calls. Screens render controller state and invoke controller actions; they do not call `fetch` or the generic API transport.
+
+`hooks/useSettleController.ts` is intentionally a composition root, not a domain controller. It wires the feature controllers together and owns only cross-feature workspace concerns such as the selected reconciliation, shared feedback, and workspace creation. Cross-feature refreshes are passed as explicit callbacks rather than importing one feature into another.
+
+This separation keeps the client a modular monolith: feature modules remain independently understandable without introducing a global state framework or unnecessary dependency injection layer.

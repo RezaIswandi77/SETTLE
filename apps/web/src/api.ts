@@ -5,7 +5,7 @@ export type ApiPayload = {
   pagination?: unknown;
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
 
 export async function api(path: string, init: RequestInit = {}): Promise<ApiPayload> {
   const response = await fetch(`${apiBaseUrl}${path}`, {

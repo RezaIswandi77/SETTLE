@@ -103,6 +103,29 @@ export function adaptXenditTransactionsReport(
     }
 
     const settlementCurrency = cell(record.values, headers, "Settlement Currency")?.trim() || null;
+    const moneyFields = [
+      { header: "Converted Amount", currencyHeader: "Converted Currency", field: "convertedAmount" },
+      { header: "Transaction Fee Amount", currencyHeader: null, field: "fee" },
+      { header: "Transaction VAT Amount", currencyHeader: null, field: "feeVat" },
+      { header: "Withholding Tax Amount", currencyHeader: "Settlement Currency", field: "withholdingTax" },
+      { header: "Net Amount", currencyHeader: "Net Amount Currency", field: "netAmount" },
+    ] as const;
+    for (const item of moneyFields) {
+      const raw = cell(record.values, headers, item.header) ?? "";
+      if (raw.trim() !== "" && !/^[-+]?\d+(?:\.\d+)?$/.test(raw.trim())) {
+        diagnostics.push(makeDiagnostic("XENDIT_MONEY_FIELD_INVALID", "error", record.rowNumber,
+          "A populated financial amount is not a valid dot-decimal value; the row cannot be auto-confirmed.",
+          { column: item.header, canonicalField: item.field }));
+      }
+      if (raw.trim() !== "" && item.currencyHeader) {
+        const fieldCurrency = cell(record.values, headers, item.currencyHeader)?.trim() ?? "";
+        if (!isCurrencyCode(fieldCurrency)) {
+          diagnostics.push(makeDiagnostic("XENDIT_MONEY_CURRENCY_INVALID", "error", record.rowNumber,
+            "A populated financial amount must have a valid three-letter currency code.",
+            { column: item.currencyHeader, canonicalField: item.field + ".currency" }));
+        }
+      }
+    }
     const withholdingTaxRaw = cell(record.values, headers, "Withholding Tax Amount") ?? "";
     if (withholdingTaxRaw.trim() !== "" && !settlementCurrency) {
       diagnostics.push(makeDiagnostic("XENDIT_WITHHOLDING_CURRENCY_MISSING", "warning", record.rowNumber,

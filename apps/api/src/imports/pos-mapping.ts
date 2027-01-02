@@ -110,9 +110,9 @@ export function mapPosRows(
 
     const statusRaw = read(record.values, index("transactionStatus"));
     const status = statusRaw === null ? null : config.valueMaps.transactionStatus?.[statusRaw] ?? null;
-    if (statusRaw !== null && status === null) {
+    if (statusRaw === null || statusRaw.trim() === "" || status === null) {
       diagnostics.push(makeDiagnostic("POS_STATUS_UNMAPPED", "warning", record.rowNumber,
-        "The source status is not mapped; the original value is retained.",
+        "A successful payment status is not explicitly mapped; this row requires review and will not enter automatic matching.",
         { column: config.columns.transactionStatus ?? null, canonicalField: "transactionStatus" }));
     }
 

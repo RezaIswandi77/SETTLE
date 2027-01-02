@@ -16,8 +16,18 @@ async function authorizedReconciliation(request:any,response:any){
 matchingRouter.post("/",async(request,response,next)=>{
  try{
   const reconciliation=await authorizedReconciliation(request,response);if(!reconciliation)return;
-  const transactions=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,source:{in:["POS","XENDIT"]},importBatch:{is:{status:"COMMITTED"}}},
+  const MAX_MATCHING_INPUT_ROWS = 20_000;
+  const transactions=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,importBatch:{is:{status:"COMMITTED"}},
+    OR:[
+      {source:"POS",transactionKind:"PAYMENT",transactionStatus:"SUCCESSFUL"},
+      {source:"XENDIT",transactionKind:{in:["PAYMENT","IN_PERSON_PAYMENT"]},transactionStatus:"SUCCESSFUL"}
+    ]},
+   orderBy:{id:"asc"},take:MAX_MATCHING_INPUT_ROWS+1,
    select:{id:true,source:true,reference:true,transactionKind:true,transactionStatus:true,settlementStatus:true,amountCurrency:true,amountDecimal:true}});
+  if(transactions.length>MAX_MATCHING_INPUT_ROWS){
+   response.status(413).json({error:{code:"MATCHING_INPUT_LIMIT_EXCEEDED",message:"Matching dibatasi 20.000 transaksi eligible per rekonsiliasi. Pisahkan periode rekonsiliasi sebelum menjalankan matching."},
+    data:{limit:MAX_MATCHING_INPUT_ROWS}});return;
+  }
   const result=buildMatchingResults(transactions);
   if(result.posTransactionCount===0||result.xenditTransactionCount===0){
    response.status(409).json({error:{code:"MATCHING_SOURCE_MISSING",message:"Matching membutuhkan transaksi POS eligible dan Xendit eligible yang sudah dikonfirmasi."},
@@ -28,7 +38,7 @@ matchingRouter.post("/",async(request,response,next)=>{
    const created=await tx.matchingRun.create({data:{reconciliationId:reconciliation.id,ruleVersion:result.ruleVersion,status:"COMPLETED",
     posTransactionCount:result.posTransactionCount,xenditTransactionCount:result.xenditTransactionCount,matchedCount:result.matchedCount,
     unmatchedCount:result.unmatchedCount,discrepancyCount:result.discrepancyCount,ambiguousCount:result.ambiguousCount,startedAt:now,completedAt:now}});
-   await tx.matchResult.createMany({data:result.decisions.map(item=>({reconciliationId:reconciliation.id,matchingRunId:created.id,
+   await tx.matchResult.createMany({data:result.decisions.map(item=>({reconciliationId:reconciliation.id,matchingRunId:created.id,matchingRunReconciliationId:reconciliation.id,
     posTransactionId:item.posTransactionId,xenditTransactionId:item.xenditTransactionId,status:item.status,ruleVersion:result.ruleVersion,
     evidence:item.evidence as unknown as Prisma.InputJsonValue}))});
    return created;

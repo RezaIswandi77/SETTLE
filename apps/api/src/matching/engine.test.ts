@@ -4,7 +4,7 @@ import { buildMatchingResults, MATCHING_RULE_VERSION, type MatchingTransaction }
 function tx(overrides: Partial<MatchingTransaction> & Pick<MatchingTransaction,"id"|"source">): MatchingTransaction {
  const {id,source,...rest}=overrides;
  return {id,source,reference:"ORDER-1",transactionKind:"PAYMENT",
- transactionStatus:source==="POS"?null:"SUCCESSFUL",settlementStatus:source==="XENDIT"?"PENDING":null,
+ transactionStatus:"SUCCESSFUL",settlementStatus:source==="XENDIT"?"PENDING":null,
  amountCurrency:"IDR",amountDecimal:"100.00",...rest};
 }
 test("matches exact reference, currency and decimal without float conversion",()=>{
@@ -40,4 +40,16 @@ test("bounds ambiguous candidate evidence and handles 10,000 rows without quadra
  assert.equal(result.decisions[0]?.evidence.candidateIds?.length,100);
  assert.ok(result.decisions[0]?.evidence.candidateIds?.some(id=>id.startsWith("x-")));
  assert.equal(result.decisions[0]?.evidence.candidateIdsTruncated,true);
+});
+
+test("excludes POS rows with missing or non-successful payment status",()=>{
+ const r=buildMatchingResults([
+  tx({id:"p-missing",source:"POS",transactionStatus:null}),
+  tx({id:"p-pending",source:"POS",transactionStatus:"PENDING"}),
+  tx({id:"x",source:"XENDIT"})
+ ]);
+ assert.equal(r.posTransactionCount,0);
+ assert.equal(r.xenditTransactionCount,1);
+ assert.equal(r.decisions.length,1);
+ assert.equal(r.decisions[0]?.status,"UNMATCHED");
 });

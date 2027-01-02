@@ -1,4 +1,4 @@
-export const MATCHING_RULE_VERSION = "reference-amount-currency-v1";
+export const MATCHING_RULE_VERSION = "reference-amount-currency-v2";
 export type MatchOutcome = "MATCHED" | "UNMATCHED" | "DISCREPANCY" | "AMBIGUOUS";
 export interface MatchingTransaction {
   id: string; source: "POS" | "XENDIT"; reference: string | null;
@@ -33,7 +33,7 @@ function normalizeDecimal(value: string | null): string | null {
 function refKey(value: string | null): string | null { const key = value?.trim() ?? ""; return key || null; }
 function eligiblePos(row: MatchingTransaction): boolean {
   return row.source === "POS" && row.transactionKind === "PAYMENT" &&
-    (row.transactionStatus === null || row.transactionStatus === "SUCCESSFUL");
+    row.transactionStatus === "SUCCESSFUL";
 }
 function eligibleXendit(row: MatchingTransaction): boolean {
   return row.source === "XENDIT" && (row.transactionKind === "PAYMENT" || row.transactionKind === "IN_PERSON_PAYMENT") &&

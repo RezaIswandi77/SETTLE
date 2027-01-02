@@ -89,6 +89,8 @@ export function useSettleController() {
 
   return {
     ...auth,
+    submitAuth: (event: React.FormEvent<HTMLFormElement>) => auth.submitAuth(event, loadReconciliations),
+    logout: () => auth.logout(resetWorkspace),
     ...imports,
     ...matching,
     ...investigations,

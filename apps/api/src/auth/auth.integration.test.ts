@@ -122,6 +122,8 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(preview.body.data.rowCount, 1);
     assert.equal(preview.body.data.acceptedCount, 1);
     const importBatchId = preview.body.data.id as string;
+    const mappingSnapshot = await prisma.importBatch.findUnique({ where: { id: importBatchId }, select: { mappingConfig: true } });
+    assert.deepEqual(mappingSnapshot?.mappingConfig, posMapping);
 
     const previewRows = await firstAgent.get(`${importPath}/${importBatchId}/rows`);
     assert.equal(previewRows.status, 200);
@@ -146,8 +148,13 @@ test("authentication lifecycle and workspace boundaries", async () => {
 
 
 
-    const confirmed = await firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin });
+    const [confirmed, confirmedReplay] = await Promise.all([
+      firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin }),
+      firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin }),
+    ]);
     assert.equal(confirmed.status, 200);
+    assert.equal(confirmedReplay.status, 200);
+    assert.notEqual(confirmed.body.replayed, confirmedReplay.body.replayed);
     assert.equal(confirmed.body.data.status, "COMMITTED");
     assert.equal(confirmed.body.data.persistedCount, 1);
     const persistedPos = await prisma.transaction.findMany({ where: { importBatchId }, orderBy: { createdAt: "asc" } });
@@ -158,9 +165,6 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(persisted.amountRaw, "1.234,560");
     assert.equal(persisted.sourcePaymentAt, "2026-12-30 17:01:15");
     assert.equal(persisted.kind, null);
-    const confirmedReplay = await firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin });
-    assert.equal(confirmedReplay.status, 200);
-    assert.equal(confirmedReplay.body.replayed, true);
     assert.equal(await prisma.transaction.count({ where: { importBatchId } }), 1);
 
     const xenditCsv = [
@@ -244,7 +248,27 @@ test("authentication lifecycle and workspace boundaries", async () => {
 
     const importHistory = await firstAgent.get(importPath);
     assert.equal(importHistory.status, 200);
-    assert.equal(importHistory.body.data.length, 2);
+    assert.equal(importHistory.body.data.length, 2); 
+    const expiredBatch = await prisma.importBatch.create({ data: {
+      reconciliationId: reconciliationAId, source: "POS", status: "PREVIEW_READY",
+      originalFileName: "expired-preview.csv", fileSha256: randomUUID().replace(/-/g, ""),
+      rowCount: 0, acceptedCount: 0, reviewCount: 0, rejectedCount: 0,
+      expiresAt: new Date(Date.now() - 60_000),
+    } });
+    const expiredConfirmation = await firstAgent.post(importPath + "/" + expiredBatch.id + "/confirm").set({ Origin: trustedOrigin });
+    assert.equal(expiredConfirmation.status, 410);
+    assert.equal((await prisma.importBatch.findUnique({ where: { id: expiredBatch.id } }))?.status, "EXPIRED");
+
+    const emptyBatch = await prisma.importBatch.create({ data: {
+      reconciliationId: reconciliationAId, source: "POS", status: "PREVIEW_READY",
+      originalFileName: "empty-preview.csv", fileSha256: randomUUID().replace(/-/g, ""),
+      rowCount: 0, acceptedCount: 0, reviewCount: 0, rejectedCount: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+    } });
+    const emptyConfirmation = await firstAgent.post(importPath + "/" + emptyBatch.id + "/confirm").set({ Origin: trustedOrigin });
+    assert.equal(emptyConfirmation.status, 422);
+    assert.equal((await prisma.importBatch.findUnique({ where: { id: emptyBatch.id } }))?.status, "PREVIEW_READY");
+
 
 
 

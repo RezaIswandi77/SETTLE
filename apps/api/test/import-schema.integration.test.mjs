@@ -13,8 +13,9 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
   const batchId = `it_batch_${suffix}`;
 
   try {
-    const role = await prisma.$queryRawUnsafe("SELECT rolsuper FROM pg_roles WHERE rolname = current_user");
+    const role = await prisma.$queryRawUnsafe("SELECT rolsuper, has_table_privilege(current_user, 'InvestigationEvent', 'TRUNCATE') AS can_truncate FROM pg_roles WHERE rolname = current_user");
     assert.equal(role[0]?.rolsuper, false, "API database role must not be a PostgreSQL superuser");
+    assert.equal(role[0]?.can_truncate, false, "API database role must not have TRUNCATE privilege");
     await prisma.workspace.create({ data: { id: workspaceId, name: "Import schema integration test" } });
     await prisma.reconciliation.createMany({
       data: [
@@ -189,6 +190,9 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
       }),
       (error) => error.code === "P2003" || error.message.includes("Transaction_importBatchId_reconciliationId_fkey"),
     );
+
+    const matchingRun = await prisma.matchingRun.create({ data: { reconciliationId, ruleVersion: "test-v1", posTransactionCount: 1, xenditTransactionCount: 1, matchedCount: 0, unmatchedCount: 2, discrepancyCount: 0, ambiguousCount: 0, completedAt: new Date() } });
+    await assert.rejects(prisma.matchResult.create({ data: { reconciliationId: otherReconciliationId, matchingRunId: matchingRun.id, matchingRunReconciliationId: reconciliationId, status: "UNMATCHED", ruleVersion: "test-v1", evidence: {} } }), (error) => error.code === "P2004" || error.message.includes("MatchResult_matchingRun_tenant_check"));
   } finally {
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });
   }

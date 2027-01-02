@@ -37,3 +37,8 @@ Present the confirmed canonical transactions, latest matching snapshot, and inve
 - Exporting raw source rows, credentials, or personal account metadata.
 - Silent pagination/truncation in CSV downloads.
 - Scheduled email delivery or external BI integrations.
+
+
+## Legacy transaction handling
+
+Summary totals and CSV exports include committed canonical transactions with a non-null `amountDecimal`. Older committed rows that only contain deprecated `amountMinor`/`currency` fields are excluded from canonical totals and exports; the summary returns `legacyExcludedCount` so the exclusion is visible rather than silently presenting incomplete financial totals.

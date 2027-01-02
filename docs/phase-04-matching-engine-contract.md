@@ -75,3 +75,12 @@ These require real sanitized source samples and additional business semantics; t
 ## Bounded ambiguity evidence
 
 Candidate grouping uses append-only arrays (linear grouping after sorting) rather than repeatedly copying group arrays. Ambiguous results retain the total candidate count and at most 100 deterministically ordered candidate IDs per POS result. This bounds evidence size for duplicate-reference explosions while preserving the fact that candidate details were truncated.
+
+
+## Eligibility and bounded execution (matching rule v2)
+
+- POS candidates must be `PAYMENT` with an explicitly mapped `SUCCESSFUL` transaction status. Missing or unmapped statuses are review-only and are excluded from automatic matching.
+- Xendit candidates remain limited to successful `PAYMENT` and `IN_PERSON_PAYMENT` records.
+- A run accepts at most 20,000 eligible committed transactions across both sources. Larger reconciliations receive `MATCHING_INPUT_LIMIT_EXCEEDED`; split the reconciliation period rather than silently truncating candidates.
+- Result retrieval is paginated (maximum 100 rows per API page); the web client exposes page navigation.
+- The rule version was advanced to `reference-amount-currency-v2` because the POS eligibility policy changed.

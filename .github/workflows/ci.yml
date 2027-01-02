@@ -68,6 +68,12 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Verify web artifact has no developer API URL
+        run: |
+          if grep -R --fixed-strings "localhost:4000" apps/web/dist; then
+            echo "Web artifact contains a developer-only API URL."
+            exit 1
+          fi
       - name: Upload production build artifacts
         uses: actions/upload-artifact@v4
         with:

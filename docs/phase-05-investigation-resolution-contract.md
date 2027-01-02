@@ -77,3 +77,8 @@ All routes enforce authenticated workspace scope and reconciliation ownership. C
 - Bank settlement claims.
 - Reopening resolved cases.
 - Role/approval hierarchy beyond authenticated workspace membership.
+
+
+## Audit event protection
+
+Investigation events reject row updates/deletes and statement-level truncation. The runtime database role is a non-superuser with no `TRUNCATE` or DDL privileges. This protects against application-role tampering and accidental truncation; it is not a cryptographic or external immutable audit store, and a database owner/superuser can still alter database objects or data.

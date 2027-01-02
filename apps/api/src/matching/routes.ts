@@ -49,7 +49,7 @@ matchingRouter.get("/",async(request,response,next)=>{
 });
 matchingRouter.get("/:runId/results",async(request,response,next)=>{
  try{
-  const reconciliation=await authorizedReconciliation(request,response);if(!reconciliation)return;
+  const reconciliation=await getReconciliationContext(request,response);if(!reconciliation)return;
   const run=await prisma.matchingRun.findFirst({where:{id:request.params.runId,reconciliationId:reconciliation.id},select:{id:true}});
   if(!run){response.status(404).json({error:{code:"MATCHING_RUN_NOT_FOUND",message:"Matching run tidak ditemukan."}});return;}
   const parsed=querySchema.safeParse(request.query);

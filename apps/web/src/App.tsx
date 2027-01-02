@@ -1,6 +1,29 @@
 import { FormEvent, useEffect, useState } from "react";
+
 type Account = { user: { id: string; email: string }; workspace: { id: string; name: string } };
+type Reconciliation = { id: string; name: string; createdAt: string };
+type InspectResult = {
+  headers: string[] | null;
+  sampleRows: { rowNumber: number; values: string[] }[];
+  rowCount: number;
+  bytesRead: number;
+  detection: { delimiter: string | null; lineEnding: string; bom: boolean };
+};
+type ImportBatch = {
+  id: string; source: string; status: string; originalFileName: string; rowCount: number;
+  acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null;
+};
+type ImportRow = {
+  id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;
+  canonicalData: unknown; diagnostics: { code: string; severity: string; message: string; suggestedCorrection: string | null }[];
+};
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+const fieldLabels: Record<string, string> = {
+  sourceRecordId: "ID pembayaran sumber", reference: "Reference / order ID", amount: "Nominal pembayaran",
+  currency: "Mata uang", transactionKind: "Jenis transaksi", transactionStatus: "Status transaksi",
+  createdAt: "Waktu dibuat", paymentAt: "Waktu pembayaran",
+};
+
 export default function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [mode, setMode] = useState<"login" | "register">("register");
@@ -8,40 +31,262 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Memeriksa sesi…");
+  const [reconciliations, setReconciliations] = useState<Reconciliation[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [newName, setNewName] = useState("");
+  const [source, setSource] = useState<"POS" | "XENDIT">("POS");
+  const [file, setFile] = useState<File | null>(null);
+  const [delimiter, setDelimiter] = useState("," );
+  const [headerMode, setHeaderMode] = useState<"present" | "absent">("present");
+  const [inspection, setInspection] = useState<InspectResult | null>(null);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [kindMapText, setKindMapText] = useState("");
+  const [statusMapText, setStatusMapText] = useState("");
+  const [decimalSeparator, setDecimalSeparator] = useState<"." | ",">(".");
+  const [groupSeparator, setGroupSeparator] = useState<"" | "," | "." | " " | "_">("");
+  const [sourceTimezone, setSourceTimezone] = useState("");
+  const [batch, setBatch] = useState<ImportBatch | null>(null);
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [rowFilter, setRowFilter] = useState("ALL");
+
+  async function api(path: string, init: RequestInit = {}) {
+    const response = await fetch(\`\${apiBaseUrl}\${path}\`, { credentials: "include", ...init });
+    const payload = await response.json().catch(() => ({})) as {
+      data?: unknown; error?: { message?: string; code?: string }; pagination?: unknown;
+    };
+    if (!response.ok) throw new Error(payload.error?.message ?? "Permintaan gagal.");
+    return payload;
+  }
+
+  async function loadReconciliations() {
+    const result = await api("/api/reconciliations") as { data: Reconciliation[] };
+    setReconciliations(result.data);
+    if (!selectedId && result.data[0]) setSelectedId(result.data[0].id);
+  }
+
   useEffect(() => {
-    fetch(`${apiBaseUrl}/api/auth/me`, { credentials: "include" })
-      .then(async (r) => { if (!r.ok) throw new Error(); return await r.json() as Account; })
-      .then((data) => { setAccount(data); setMessage(""); })
+    api("/api/auth/me")
+      .then(async (payload) => {
+        setAccount(payload as Account);
+        setMessage("");
+        const result = await api("/api/reconciliations") as { data: Reconciliation[] };
+        setReconciliations(result.data);
+        if (result.data[0]) setSelectedId(result.data[0].id);
+      })
       .catch(() => setMessage(""));
   }, []);
-  async function submit(event: FormEvent<HTMLFormElement>) {
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
-      const response = await fetch(`${apiBaseUrl}/api/auth/${mode}`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      const payload = await api(\`/api/auth/\${mode}\`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
-      });
-      const payload = await response.json() as Account & { error?: { message?: string } };
-      if (!response.ok) throw new Error(payload.error?.message ?? "Permintaan gagal.");
+      }) as Account;
       setAccount(payload); setPassword("");
+      await loadReconciliations();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Terjadi kesalahan."); }
     finally { setBusy(false); }
   }
+
   async function logout() {
-    await fetch(`${apiBaseUrl}/api/auth/logout`, { method: "POST", credentials: "include" });
-    setAccount(null); setMode("login");
+    try { await api("/api/auth/logout", { method: "POST" }); }
+    finally {
+      setAccount(null); setMode("login"); setReconciliations([]); setSelectedId("");
+      setBatch(null); setRows([]); setInspection(null);
+    }
   }
+
+  async function createReconciliation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    try {
+      const result = await api("/api/reconciliations", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName }),
+      }) as { data: Reconciliation };
+      setReconciliations((current) => [result.data, ...current]);
+      setSelectedId(result.data.id); setNewName("");
+      setBatch(null); setRows([]);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuat rekonsiliasi."); }
+    finally { setBusy(false); }
+  }
+
+  function resetFile(next: File | null) {
+    setFile(next); setInspection(null); setBatch(null); setRows([]);
+    setMapping({}); setMessage("");
+  }
+
+  function uploadHeaders() {
+    if (!file) throw new Error("Pilih file CSV terlebih dahulu.");
+    return {
+      "Content-Type": file.type || "application/octet-stream",
+      "X-Import-Source": source,
+      "X-Csv-Delimiter": delimiter === "\t" ? "tab" : delimiter,
+      "X-Csv-Header": headerMode,
+      "X-Import-File-Name": encodeURIComponent(file.name),
+    };
+  }
+
+  async function inspectFile() {
+    if (!selectedId || !file) { setMessage("Pilih rekonsiliasi dan file CSV terlebih dahulu."); return; }
+    setBusy(true); setMessage(""); setInspection(null); setBatch(null); setRows([]);
+    try {
+      const result = await api(\`/api/reconciliations/\${selectedId}/imports/inspect\`, {
+        method: "POST", headers: uploadHeaders(), body: file,
+      }) as { data: InspectResult };
+      setInspection(result.data);
+      if (source === "XENDIT") setMessage("Struktur file berhasil dibaca. Lanjutkan ke preview.");
+      else setMessage("Header terbaca. Petakan kolom POS secara eksplisit sebelum preview.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal memeriksa file."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadRows(batchId: string, filter = rowFilter) {
+    if (!selectedId) return;
+    const query = new URLSearchParams({ page: "1", pageSize: "100" });
+    if (filter !== "ALL") query.set("outcome", filter);
+    const result = await api(\`/api/reconciliations/\${selectedId}/imports/\${batchId}/rows?\${query}\`) as { data: ImportRow[] };
+    setRows(result.data);
+  }
+
+  async function createPreview() {
+    if (!selectedId || !file || !inspection) { setMessage("Periksa file terlebih dahulu."); return; }
+    setBusy(true); setMessage(""); setBatch(null); setRows([]);
+    try {
+      const headers = uploadHeaders() as Record<string, string>;
+      headers["Idempotency-Key"] = crypto.randomUUID();
+      if (source === "POS") {
+        const kindMap = JSON.parse(kindMapText) as Record<string, string>;
+        const statusMap = statusMapText.trim() ? JSON.parse(statusMapText) as Record<string, string> : undefined;
+        const columns = Object.fromEntries(Object.entries(mapping).filter(([, value]) => value.trim() !== ""));
+        const posMapping = {
+          mappingVersion: "1",
+          columns,
+          valueMaps: { transactionKind: kindMap, ...(statusMap ? { transactionStatus: statusMap } : {}) },
+          decimal: { decimalSeparator, ...(groupSeparator ? { groupSeparator } : {}) },
+          ...(sourceTimezone.trim() ? { sourceTimezone: sourceTimezone.trim() } : {}),
+        };
+        headers["X-Pos-Mapping"] = encodeURIComponent(JSON.stringify(posMapping));
+      }
+      const result = await api(\`/api/reconciliations/\${selectedId}/imports/preview\`, {
+        method: "POST", headers, body: file,
+      }) as { data: ImportBatch };
+      setBatch(result.data);
+      await loadRows(result.data.id, "ALL");
+      setMessage("Preview berhasil disimpan. Belum ada transaksi yang dimasukkan ke ledger.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuat preview."); }
+    finally { setBusy(false); }
+  }
+
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="/">SETTLE<span>.</span></a><span className="environment">MVP / PHASE 02</span></header>
-    <section className="intro"><p className="eyebrow">PAYMENT RECONCILIATION</p><h1>Rekonsiliasi yang jelas. Keputusan yang dapat ditelusuri.</h1><p className="lead">SETTLE membantu membandingkan transaksi POS dengan laporan pembayaran dan menandai data yang membutuhkan pemeriksaan.</p></section>
-    {account ? <section className="auth-panel"><p className="eyebrow">WORKSPACE AKTIF</p><h2>{account.workspace.name}</h2><p className="muted">Masuk sebagai {account.user.email}</p><button className="button secondary" onClick={logout}>Keluar</button></section> :
-    <section className="auth-panel"><p className="eyebrow">AKUN SETTLE</p><h2>{mode === "register" ? "Buat akun" : "Masuk ke SETTLE"}</h2><p className="muted">{mode === "register" ? "Pendaftaran akan membuat satu workspace pribadi." : "Gunakan email dan password akun SETTLE."}</p>
-      <form onSubmit={submit}><label htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-      <label htmlFor="password">Password</label><input id="password" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={10} maxLength={128} required value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button className="button" disabled={busy}>{busy ? "Memproses…" : mode === "register" ? "Buat akun" : "Masuk"}</button>{message && <p className="form-message" role="status">{message}</p>}</form>
-      <button className="text-button" onClick={() => { setMode(mode === "register" ? "login" : "register"); setMessage(""); }}>{mode === "register" ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}</button>
-    </section>}
-    <section className="workflow"><article><span>01</span><h3>Import POS</h3><p>Unggah ekspor transaksi dari sistem POS.</p></article><article><span>02</span><h3>Import Xendit</h3><p>Unggah laporan transaksi pembayaran.</p></article><article><span>03</span><h3>Reconcile</h3><p>Bandingkan reference, nominal, mata uang, dan status.</p></article><article><span>04</span><h3>Investigate</h3><p>Tinjau transaksi yang tidak cocok atau ambigu.</p></article></section>
-    <footer>SETTLE · Entry-Level Engineering Project</footer>
+    <header className="topbar">
+      <a className="brand" href="/">SETTLE<span>.</span></a>
+      <div className="top-actions">
+        <span className="environment">PAYMENT RECONCILIATION</span>
+        {account && <button className="quiet-button" onClick={logout}>Keluar</button>}
+      </div>
+    </header>
+    {!account ? <>
+      <section className="intro">
+        <p className="eyebrow">FINANCIAL OPERATIONS</p>
+        <h1>Rekonsiliasi yang jelas. Keputusan yang dapat ditelusuri.</h1>
+        <p className="lead">Bandingkan data pembayaran POS dengan laporan provider melalui proses import yang tervalidasi dan dapat diaudit.</p>
+      </section>
+      <section className="auth-panel">
+        <p className="eyebrow">AKUN SETTLE</p><h2>{mode === "register" ? "Buat akun" : "Masuk ke SETTLE"}</h2>
+        <p className="muted">{mode === "register" ? "Pendaftaran membuat workspace pribadi." : "Gunakan kredensial akun SETTLE."}</p>
+        <form onSubmit={submitAuth}>
+          <label htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+          <label htmlFor="password">Password</label><input id="password" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={10} maxLength={72} required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <button className="button" disabled={busy}>{busy ? "Memproses…" : mode === "register" ? "Buat akun" : "Masuk"}</button>
+          {message && <p className="form-message" role="status">{message}</p>}
+        </form>
+        <button className="text-button" onClick={() => { setMode(mode === "register" ? "login" : "register"); setMessage(""); }}>
+          {mode === "register" ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}
+        </button>
+      </section>
+    </> : <>
+      <section className="dashboard-heading">
+        <div><p className="eyebrow">WORKSPACE / {account.workspace.name.toUpperCase()}</p><h1>Import transaksi</h1><p className="lead">Siapkan data POS dan Xendit untuk proses rekonsiliasi.</p></div>
+      </section>
+      <section className="workspace-grid">
+        <aside className="sidebar-panel">
+          <div className="panel-heading"><div><p className="eyebrow">WORKSPACE</p><h2>Rekonsiliasi</h2></div><span className="count">{reconciliations.length}</span></div>
+          <form className="create-form" onSubmit={createReconciliation}>
+            <input aria-label="Nama rekonsiliasi baru" placeholder="Nama rekonsiliasi baru" required maxLength={100} value={newName} onChange={(event) => setNewName(event.target.value)} />
+            <button className="button compact" disabled={busy}>Buat</button>
+          </form>
+          <div className="reconciliation-list">
+            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); }}>
+              <span>{item.name}</span><small>{new Date(item.createdAt).toLocaleDateString("id-ID")}</small>
+            </button>)}
+            {reconciliations.length === 0 && <p className="muted small">Belum ada rekonsiliasi. Buat satu untuk memulai.</p>}
+          </div>
+        </aside>
+        <section className="main-panel">
+          {!selectedId ? <div className="empty-state"><h2>Mulai dari rekonsiliasi</h2><p>Buat rekonsiliasi baru di panel kiri.</p></div> : <>
+            <div className="panel-heading"><div><p className="eyebrow">IMPORT WORKFLOW / STEP 01</p><h2>Unggah file transaksi</h2></div><span className="status-pill">STAGING</span></div>
+            <div className="form-grid">
+              <div><label htmlFor="source">Sumber data</label><select id="source" value={source} onChange={(event) => { setSource(event.target.value as "POS" | "XENDIT"); setInspection(null); setBatch(null); setRows([]); }}><option value="POS">POS / sumber eksternal</option><option value="XENDIT">Xendit Transactions Report</option></select></div>
+              <div><label htmlFor="delimiter">Pemisah kolom</label><select id="delimiter" value={delimiter} onChange={(event) => { setDelimiter(event.target.value); setInspection(null); setBatch(null); }}><option value=",">Koma (,)</option><option value=";">Titik koma (;)</option><option value="|">Pipe (|)</option><option value="\t">Tab</option></select></div>
+              <div><label htmlFor="header-mode">Baris header</label><select id="header-mode" value={headerMode} onChange={(event) => { setHeaderMode(event.target.value as "present" | "absent"); setInspection(null); setBatch(null); }}><option value="present">Ada header</option><option value="absent">Tanpa header</option></select></div>
+              <div><label htmlFor="csv-file">File CSV (maks. 10 MiB)</label><input id="csv-file" type="file" accept=".csv,text/csv" onChange={(event) => resetFile(event.target.files?.[0] ?? null)} /></div>
+            </div>
+            {file && <p className="file-meta">{file.name} · {(file.size / 1024).toFixed(1)} KiB</p>}
+            <button className="button" disabled={busy || !file} onClick={inspectFile}>{busy ? "Memproses…" : "Periksa struktur file"}</button>
+            {inspection && <div className="inspection">
+              <div className="section-title"><h3>Hasil pemeriksaan</h3><span>{inspection.rowCount.toLocaleString("id-ID")} baris data</span></div>
+              <p className="muted small">Delimiter: {inspection.detection.delimiter === "\t" ? "Tab" : inspection.detection.delimiter ?? "tidak terdeteksi"} · BOM: {inspection.detection.bom ? "Ada" : "Tidak ada"} · Baris: {inspection.detection.lineEnding}</p>
+              {inspection.headers && <div className="header-chips">{inspection.headers.map((header) => <span key={header}>{header}</span>)}</div>}
+              {source === "POS" && inspection.headers && <>
+                <div className="section-title mapping-title"><h3>Pemetaan kolom POS</h3><span>Mapping harus eksplisit</span></div>
+                <div className="mapping-grid">
+                  {Object.entries(fieldLabels).map(([field, label]) => <div key={field}><label htmlFor={\`map-\${field}\`}>{label}{["amount", "currency", "transactionKind"].includes(field) ? " *" : ""}</label>
+                    <select id={\`map-\${field}\`} value={mapping[field] ?? ""} onChange={(event) => setMapping((current) => ({ ...current, [field]: event.target.value }))}>
+                      <option value="">— Tidak dipetakan —</option>{inspection.headers!.map((header) => <option key={header} value={header}>{header}</option>)}
+                    </select>
+                  </div>)}
+                </div>
+                <div className="mapping-grid secondary-grid">
+                  <div><label htmlFor="decimal-separator">Pemisah desimal</label><select id="decimal-separator" value={decimalSeparator} onChange={(event) => setDecimalSeparator(event.target.value as "." | ",")}><option value=".">Titik (.)</option><option value=",">Koma (,)</option></select></div>
+                  <div><label htmlFor="group-separator">Pemisah ribuan</label><select id="group-separator" value={groupSeparator} onChange={(event) => setGroupSeparator(event.target.value as typeof groupSeparator)}><option value="">Tidak ada</option><option value=",">Koma (,)</option><option value=".">Titik (.)</option><option value=" ">Spasi</option><option value="_">Underscore (_)</option></select></div>
+                  <div><label htmlFor="timezone">Timezone sumber (opsional)</label><input id="timezone" placeholder="Asia/Jakarta" value={sourceTimezone} onChange={(event) => setSourceTimezone(event.target.value)} /></div>
+                </div>
+                <div className="mapping-grid">
+                  <div className="wide-field"><label htmlFor="kind-map">Mapping nilai jenis transaksi (JSON)</label><textarea id="kind-map" rows={3} placeholder={'{"<nilai POS persis>":"PAYMENT"}'} value={kindMapText} onChange={(event) => setKindMapText(event.target.value)} /></div>
+                  <div className="wide-field"><label htmlFor="status-map">Mapping status (JSON, opsional)</label><textarea id="status-map" rows={2} placeholder={'{"<nilai POS persis>":"SUCCESSFUL"}'} value={statusMapText} onChange={(event) => setStatusMapText(event.target.value)} /></div>
+                </div>
+                <p className="hint">Jangan memetakan status order menjadi status pembayaran tanpa memastikan arti datanya. Nilai sumber harus cocok persis dengan mapping.</p>
+              </>}
+              {source === "XENDIT" && <p className="hint">Adapter memeriksa struktur Transactions Report saat ini. File legacy atau struktur yang tidak lengkap akan ditolak; fixture pengembangan bukan bukti kompatibilitas dengan ekspor akun nyata.</p>}
+              <button className="button" disabled={busy || (source === "POS" && (!mapping.amount || !mapping.currency || !mapping.transactionKind || !kindMapText.trim()))} onClick={createPreview}>
+                {busy ? "Menyimpan preview…" : "Buat import preview"}
+              </button>
+            </div>}
+            {batch && <section className="batch-result">
+              <div className="section-title"><div><p className="eyebrow">IMPORT BATCH / {batch.id.slice(0, 10)}</p><h3>{batch.originalFileName}</h3></div><span className="status-pill">{batch.status}</span></div>
+              <div className="metrics">
+                <div><strong>{batch.rowCount}</strong><span>Total baris</span></div>
+                <div className="accepted"><strong>{batch.acceptedCount}</strong><span>Accepted</span></div>
+                <div className="review"><strong>{batch.reviewCount}</strong><span>Needs review</span></div>
+                <div className="rejected"><strong>{batch.rejectedCount}</strong><span>Rejected</span></div>
+              </div>
+              <p className="hint">Data masih berada di staging preview. Belum ada transaksi yang ditulis ke ledger.</p>
+              <div className="section-title"><h3>Baris hasil import</h3><select aria-label="Filter hasil import" value={rowFilter} onChange={async (event) => { const value = event.target.value; setRowFilter(value); await loadRows(batch.id, value); }}><option value="ALL">Semua status</option><option value="ACCEPTED">Accepted</option><option value="NEEDS_REVIEW">Needs review</option><option value="REJECTED">Rejected</option></select></div>
+              <div className="rows-list">
+                {rows.map((row) => <article className="import-row" key={row.id}>
+                  <div className="row-heading"><strong>Baris {row.rowNumber}</strong><span className={\`outcome \${row.outcome.toLowerCase()}\`}>{row.outcome.replace("_", " ")}</span></div>
+                  <p className="raw-preview">{Object.entries(row.rawData).slice(0, 5).map(([key, value]) => \`\${key}: \${value}\`).join(" · ")}</p>
+                  {row.diagnostics.length > 0 && <ul className="diagnostics">{row.diagnostics.map((diagnostic, index) => <li key={\`\${diagnostic.code}-\${index}\`}><strong>{diagnostic.code}</strong> — {diagnostic.message}{diagnostic.suggestedCorrection ? \` \${diagnostic.suggestedCorrection}\` : ""}</li>)}</ul>}
+                </article>)}
+                {rows.length === 0 && <p className="muted small">Tidak ada baris pada filter ini.</p>}
+              </div>
+            </section>}
+          </>}
+          {message && <p className="notice" role="status">{message}</p>}
+        </section>
+      </section>
+    </>}
+    <footer>SETTLE · Import Preview · Financial values remain exact decimal text</footer>
   </main>;
 }

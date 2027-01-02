@@ -32,7 +32,7 @@ The project is an engineering-focused MVP. It is not a certified accounting syst
 - Versioned deterministic matching using exact reference, currency, and decimal amount; results are MATCHED, UNMATCHED, DISCREPANCY, or AMBIGUOUS.
 - Historical matching-run snapshots, investigation cases, notes, status transitions, resolution records, and audit events.
 - Summary reporting and bounded CSV export with spreadsheet formula-injection protection.
-- GitHub Actions validation covering dependency audit, Prisma validation/generation, clean and populated-schema migration rehearsals, unit/integration tests, type checking, production builds, and browser E2E.
+- GitHub Actions validation covering dependency audit, Prisma validation/generation, clean and populated-database migration rehearsals, unit/integration tests, type checking, production builds, and browser E2E.
 
 ## Technology
 
@@ -80,7 +80,7 @@ The project is an engineering-focused MVP. It is not a certified accounting syst
 
    ```sh
    set -a && . ./.env && set +a
-DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
+   DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
    ```
 
 6. Start the API and web development servers:
@@ -128,7 +128,7 @@ The CI pipeline additionally runs the populated-schema migration rehearsal and b
 
 ## Engineering decisions and constraints
 
-- Monetary values are preserved as decimal text; JavaScript floating-point arithmetic is not used for canonical money.
+- Monetary values are preserved as decimal text; JavaScript floating-point arithmetic is not used for canonical financial values.
 - POS order/sale values are not assumed to represent successful payments.
 - Matching requires exact reference, currency, and amount. No fuzzy, amount-only, or reference-only auto-match is performed.
 - Duplicate candidates are surfaced for review; they are not silently deleted.

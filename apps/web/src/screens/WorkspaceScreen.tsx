@@ -2,7 +2,7 @@ import { fieldLabels } from "../constants.js";
 import type { SettleController } from "../hooks/useSettleController.js";
 type Props = { controller: SettleController };
 export function WorkspaceScreen({ controller }: Props) {
-  const { account, mode, busy, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, setFile, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, setSelectedMatchingRun, setMatchingResults, setSelectedInvestigation, loadBatchHistory, loadMatchingRuns, loadReportSummary, loadInvestigationCases, createReconciliation, resetFile, inspectFile, openBatch } = controller;
+  const { account, mode, busy, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, setSelectedMatchingRun, setMatchingResults, setSelectedInvestigation, loadBatchHistory, loadMatchingRuns, loadReportSummary, loadInvestigationCases, createReconciliation, resetFile, inspectFile, openBatch } = controller;
   return <>
 
       <section className="dashboard-heading">

@@ -57,6 +57,8 @@ export default function App() {
   const [matchingRuns, setMatchingRuns] = useState<MatchingRun[]>([]);
   const [selectedMatchingRun, setSelectedMatchingRun] = useState<MatchingRun | null>(null);
   const [matchingResults, setMatchingResults] = useState<MatchingResultRow[]>([]);
+  const [matchingPage, setMatchingPage] = useState(1);
+  const [matchingPageCount, setMatchingPageCount] = useState(0);
   const [investigationCases, setInvestigationCases] = useState<InvestigationCase[]>([]);
   const [selectedInvestigation, setSelectedInvestigation] = useState<InvestigationDetail | null>(null);
   const [investigationNote, setInvestigationNote] = useState("");
@@ -86,13 +88,23 @@ export default function App() {
     setMatchingRuns(result.data);
   }
 
+  async function loadMatchingPage(runId: string, page: number) {
+    if (!selectedId) return;
+    const result = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + runId + "/results?page=" + page + "&pageSize=100") as unknown as {
+      data: MatchingResultRow[];
+      pagination: { page: number; pageSize: number; total: number; pageCount: number };
+    };
+    setMatchingResults(result.data);
+    setMatchingPage(result.pagination.page);
+    setMatchingPageCount(result.pagination.pageCount);
+  }
+
   async function openMatchingRun(runId: string) {
     if (!selectedId) return;
     try {
-      const result = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + runId + "/results?page=1&pageSize=100") as unknown as { data: MatchingResultRow[] };
       const run = matchingRuns.find((item) => item.id === runId);
       if (run) setSelectedMatchingRun(run);
-      setMatchingResults(result.data);
+      await loadMatchingPage(runId, 1);
       await loadInvestigationCases(selectedId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka hasil matching."); }
   }
@@ -105,8 +117,7 @@ export default function App() {
         method: "POST", headers: { "Content-Type": "application/json" },
       }) as unknown as { data: MatchingRun };
       setSelectedMatchingRun(result.data);
-      const rows = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + result.data.id + "/results?page=1&pageSize=100") as unknown as { data: MatchingResultRow[] };
-      setMatchingResults(rows.data);
+      await loadMatchingPage(result.data.id, 1);
       await loadMatchingRuns(selectedId);
       await loadInvestigationCases(selectedId);
       await loadReportSummary(selectedId);
@@ -577,6 +588,11 @@ export default function App() {
                   <p className="raw-preview">{item.evidence.reason} · POS: {item.posTransactionId ?? "—"} · Xendit: {item.xenditTransactionId ?? "—"}</p>
                   {item.evidence.comparison && <p className="raw-preview">Nominal: {item.evidence.comparison.amount.pos ?? "—"} / {item.evidence.comparison.amount.provider ?? "—"} · Currency: {item.evidence.comparison.currency.pos ?? "—"} / {item.evidence.comparison.currency.provider ?? "—"} · Settlement: {item.evidence.comparison.settlementStatus ?? "—"}</p>}
                 </article>)}
+                {matchingPageCount > 1 && <div className="top-actions" aria-label="Pagination hasil matching">
+                  <button className="quiet-button" disabled={matchingPage <= 1} onClick={() => void loadMatchingPage(selectedMatchingRun.id, matchingPage - 1)}>Sebelumnya</button>
+                  <span className="hint">Halaman {matchingPage} dari {matchingPageCount}</span>
+                  <button className="quiet-button" disabled={matchingPage >= matchingPageCount} onClick={() => void loadMatchingPage(selectedMatchingRun.id, matchingPage + 1)}>Berikutnya</button>
+                </div>}
               </div>
             </div>}
           </section>

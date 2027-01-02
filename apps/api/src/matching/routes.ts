@@ -2,20 +2,15 @@ import { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { getWorkspaceScope } from "../workspaces/scope.js";
+import { getReconciliationContext } from "../workspaces/authorization.js";
 import { buildMatchingResults } from "./engine.js";
 export const matchingRouter=Router({mergeParams:true});
 const querySchema=z.object({page:z.coerce.number().int().min(1).default(1),pageSize:z.coerce.number().int().min(1).max(100).default(50),
  status:z.enum(["MATCHED","UNMATCHED","DISCREPANCY","AMBIGUOUS"]).optional()});
-async function authorizedReconciliation(request:any,response:any){
- const scope=getWorkspaceScope(request,response);if(!scope)return null;
- const reconciliation=await prisma.reconciliation.findFirst({where:{id:request.params.reconciliationId,workspaceId:scope.workspaceId},select:{id:true}});
- if(!reconciliation){response.status(404).json({error:{code:"RECONCILIATION_NOT_FOUND",message:"Rekonsiliasi tidak ditemukan."}});return null;}
- return reconciliation;
-}
 matchingRouter.post("/",async(request,response,next)=>{
  try{
-  const reconciliation=await authorizedReconciliation(request,response);if(!reconciliation)return;
+  const context=await getReconciliationContext(request,response);if(!context)return;
+  const { reconciliation } = context;
   const MAX_MATCHING_INPUT_ROWS = 20_000;
   const transactions=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,importBatch:{is:{status:"COMMITTED"}},
     OR:[
@@ -47,7 +42,8 @@ matchingRouter.post("/",async(request,response,next)=>{
  }catch(error){next(error);}
 });
 matchingRouter.get("/",async(request,response,next)=>{
- try{const reconciliation=await authorizedReconciliation(request,response);if(!reconciliation)return;
+ try{const context=await getReconciliationContext(request,response);if(!context)return;
+  const { reconciliation } = context;
  const runs=await prisma.matchingRun.findMany({where:{reconciliationId:reconciliation.id},orderBy:{startedAt:"desc"},take:20});response.json({data:runs});
  }catch(error){next(error);}
 });

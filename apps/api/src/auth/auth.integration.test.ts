@@ -7,7 +7,7 @@ import { prisma } from "../lib/prisma.js";
 import { app } from "../app.js";
 
 const trustedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
-const cleanupPrisma = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL } } });
+const cleanupPrisma = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL ?? "postgresql://invalid/invalid" } } });
 
 async function cleanDatabase() {
   const databaseUrl = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/invalid");

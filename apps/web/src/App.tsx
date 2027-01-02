@@ -273,7 +273,7 @@ export default function App() {
       }) as { data: Reconciliation };
       setReconciliations((current) => [result.data, ...current]);
       setSelectedId(result.data.id); setNewName("");
-      setBatch(null); setRows([]);
+      setBatch(null); setRows([]); setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); setInvestigationCases([]); setSelectedInvestigation(null); setReportSummary(null);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuat rekonsiliasi."); }
     finally { setBusy(false); }
   }

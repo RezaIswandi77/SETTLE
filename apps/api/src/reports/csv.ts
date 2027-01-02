@@ -1,5 +1,5 @@
 export const MAX_REPORT_EXPORT_ROWS = 10_000;
-const TEXT_FORMULA_PREFIX = /^[\t\r ]*[=+\-@]/;
+const TEXT_FORMULA_PREFIX = /^[\u0000-\u0020]*[=+\-@]/;
 function quote(value: string): string { return '"' + value.replace(/"/g, '""') + '"'; }
 export function safeCsvText(value: string | null): string {
  const text=value??"";return quote(TEXT_FORMULA_PREFIX.test(text)?"'"+text:text);

@@ -311,6 +311,7 @@ importRouter.get("/", async (request, response, next) => {
   try {
     const found = await findReconciliation(request, response);
     if (!found) return;
+    await prisma.importBatch.updateMany({ where: { reconciliationId: found.reconciliation.id, status: "PREVIEW_READY", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED" } });
     const batches = await prisma.importBatch.findMany({
       where: { reconciliationId: found.reconciliation.id },
       orderBy: { createdAt: "desc" },
@@ -324,6 +325,7 @@ importRouter.get("/:batchId", async (request, response, next) => {
   try {
     const found = await findReconciliation(request, response);
     if (!found) return;
+    await prisma.importBatch.updateMany({ where: { id: request.params.batchId, reconciliationId: found.reconciliation.id, status: "PREVIEW_READY", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED" } });
     const batch = await prisma.importBatch.findFirst({
       where: { id: request.params.batchId, reconciliationId: found.reconciliation.id },
     });

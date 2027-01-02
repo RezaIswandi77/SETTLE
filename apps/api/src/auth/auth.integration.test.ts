@@ -195,6 +195,24 @@ test("authentication lifecycle and workspace boundaries", async () => {
     const xenditConfirmed = await firstAgent.post(importPath + "/" + xenditBatchId + "/confirm").set({ Origin: trustedOrigin });
     assert.equal(xenditConfirmed.status, 200);
     assert.equal(xenditConfirmed.body.data.persistedCount, 2);
+    const matchingRunResponse = await firstAgent.post("/api/reconciliations/" + reconciliationAId + "/matching-runs").set({ Origin: trustedOrigin });
+    assert.equal(matchingRunResponse.status, 201);
+    assert.equal(matchingRunResponse.body.data.posTransactionCount, 1);
+    assert.equal(matchingRunResponse.body.data.xenditTransactionCount, 2);
+    assert.equal(matchingRunResponse.body.data.discrepancyCount, 1);
+    assert.equal(matchingRunResponse.body.data.unmatchedCount, 1);
+    const matchingRunId = matchingRunResponse.body.data.id as string;
+    const matchingResults = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/matching-runs/" + matchingRunId + "/results");
+    assert.equal(matchingResults.status, 200);
+    assert.equal(matchingResults.body.pagination.total, 2);
+    assert.deepEqual(matchingResults.body.data.map((item: { status: string }) => item.status).sort(), ["DISCREPANCY", "UNMATCHED"]);
+    const matchingHistory = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/matching-runs");
+    assert.equal(matchingHistory.status, 200);
+    assert.equal(matchingHistory.body.data.length, 1);
+
+    const xenditConfirmed = await firstAgent.post(importPath + "/" + xenditBatchId + "/confirm").set({ Origin: trustedOrigin });
+    assert.equal(xenditConfirmed.status, 200);
+    assert.equal(xenditConfirmed.body.data.persistedCount, 2);
     const matchingRunResponse = await firstAgent.post("/api/reconciliations/" + reconciliationAId + "/matching-runs")
       .set({ Origin: trustedOrigin });
     assert.equal(matchingRunResponse.status, 201);
@@ -216,6 +234,12 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(importHistory.status, 200);
     assert.equal(importHistory.body.data.length, 2);
 
+
+
+    const crossWorkspaceMatching = await secondAgent
+      .post("/api/reconciliations/" + reconciliationAId + "/matching-runs")
+      .set({ Origin: trustedOrigin });
+    assert.equal(crossWorkspaceMatching.status, 404);
 
 
     const crossWorkspaceMatching = await secondAgent

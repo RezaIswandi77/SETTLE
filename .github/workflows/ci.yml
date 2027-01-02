@@ -70,6 +70,12 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Install browser E2E tooling
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Browser end-to-end tests
+        run: npx playwright test
       - name: Verify web artifact has no developer API URL
         run: |
           if grep -R --fixed-strings "localhost:4000" apps/web/dist; then

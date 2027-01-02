@@ -69,7 +69,9 @@ function readMetadata(request: Request, response: Response): UploadMetadata | nu
   const source = request.get("x-import-source");
   const delimiterValue = request.get("x-csv-delimiter");
   const headerValue = request.get("x-csv-header");
-  const rawFileName = request.get("x-import-file-name") ?? "import.csv";
+  const encodedFileName = request.get("x-import-file-name") ?? "import.csv";
+  let rawFileName = encodedFileName;
+  try { rawFileName = decodeURIComponent(encodedFileName); } catch { /* Keep the original value; it is sanitized below. */ }
   if (source !== "POS" && source !== "XENDIT") {
     fail(response, 400, "IMPORT_SOURCE_INVALID", "Sumber import harus POS atau XENDIT.");
     return null;
@@ -138,7 +140,7 @@ function parserError(result: Exclude<Awaited<ReturnType<typeof parseCsv>>, { sta
 }
 
 function rawRowData(headers: string[] | null, row: { values: string[] }) {
-  const keys = headers ?? row.values.map((_value, index) => \`column_\${index + 1}\`);
+  const keys = headers ?? row.values.map((_value, index) => `column_${index + 1}`);
   return Object.fromEntries(keys.map((key, index) => [key, row.values[index] ?? ""]));
 }
 

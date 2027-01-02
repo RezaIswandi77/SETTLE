@@ -50,7 +50,7 @@ export default function App() {
   const [rowFilter, setRowFilter] = useState("ALL");
 
   async function api(path: string, init: RequestInit = {}) {
-    const response = await fetch(\`\${apiBaseUrl}\${path}\`, { credentials: "include", ...init });
+    const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
     const payload = await response.json().catch(() => ({})) as {
       data?: unknown; error?: { message?: string; code?: string }; pagination?: unknown;
     };
@@ -79,7 +79,7 @@ export default function App() {
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
-      const payload = await api(\`/api/auth/\${mode}\`, {
+      const payload = await api(`/api/auth/${mode}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       }) as Account;
@@ -131,7 +131,7 @@ export default function App() {
     if (!selectedId || !file) { setMessage("Pilih rekonsiliasi dan file CSV terlebih dahulu."); return; }
     setBusy(true); setMessage(""); setInspection(null); setBatch(null); setRows([]);
     try {
-      const result = await api(\`/api/reconciliations/\${selectedId}/imports/inspect\`, {
+      const result = await api(`/api/reconciliations/${selectedId}/imports/inspect`, {
         method: "POST", headers: uploadHeaders(), body: file,
       }) as { data: InspectResult };
       setInspection(result.data);
@@ -145,7 +145,7 @@ export default function App() {
     if (!selectedId) return;
     const query = new URLSearchParams({ page: "1", pageSize: "100" });
     if (filter !== "ALL") query.set("outcome", filter);
-    const result = await api(\`/api/reconciliations/\${selectedId}/imports/\${batchId}/rows?\${query}\`) as { data: ImportRow[] };
+    const result = await api(`/api/reconciliations/${selectedId}/imports/${batchId}/rows?${query}`) as { data: ImportRow[] };
     setRows(result.data);
   }
 
@@ -168,7 +168,7 @@ export default function App() {
         };
         headers["X-Pos-Mapping"] = encodeURIComponent(JSON.stringify(posMapping));
       }
-      const result = await api(\`/api/reconciliations/\${selectedId}/imports/preview\`, {
+      const result = await api(`/api/reconciliations/${selectedId}/imports/preview`, {
         method: "POST", headers, body: file,
       }) as { data: ImportBatch };
       setBatch(result.data);
@@ -241,8 +241,8 @@ export default function App() {
               {source === "POS" && inspection.headers && <>
                 <div className="section-title mapping-title"><h3>Pemetaan kolom POS</h3><span>Mapping harus eksplisit</span></div>
                 <div className="mapping-grid">
-                  {Object.entries(fieldLabels).map(([field, label]) => <div key={field}><label htmlFor={\`map-\${field}\`}>{label}{["amount", "currency", "transactionKind"].includes(field) ? " *" : ""}</label>
-                    <select id={\`map-\${field}\`} value={mapping[field] ?? ""} onChange={(event) => setMapping((current) => ({ ...current, [field]: event.target.value }))}>
+                  {Object.entries(fieldLabels).map(([field, label]) => <div key={field}><label htmlFor={`map-${field}`}>{label}{["amount", "currency", "transactionKind"].includes(field) ? " *" : ""}</label>
+                    <select id={`map-${field}`} value={mapping[field] ?? ""} onChange={(event) => setMapping((current) => ({ ...current, [field]: event.target.value }))}>
                       <option value="">— Tidak dipetakan —</option>{inspection.headers!.map((header) => <option key={header} value={header}>{header}</option>)}
                     </select>
                   </div>)}
@@ -275,9 +275,9 @@ export default function App() {
               <div className="section-title"><h3>Baris hasil import</h3><select aria-label="Filter hasil import" value={rowFilter} onChange={async (event) => { const value = event.target.value; setRowFilter(value); await loadRows(batch.id, value); }}><option value="ALL">Semua status</option><option value="ACCEPTED">Accepted</option><option value="NEEDS_REVIEW">Needs review</option><option value="REJECTED">Rejected</option></select></div>
               <div className="rows-list">
                 {rows.map((row) => <article className="import-row" key={row.id}>
-                  <div className="row-heading"><strong>Baris {row.rowNumber}</strong><span className={\`outcome \${row.outcome.toLowerCase()}\`}>{row.outcome.replace("_", " ")}</span></div>
-                  <p className="raw-preview">{Object.entries(row.rawData).slice(0, 5).map(([key, value]) => \`\${key}: \${value}\`).join(" · ")}</p>
-                  {row.diagnostics.length > 0 && <ul className="diagnostics">{row.diagnostics.map((diagnostic, index) => <li key={\`\${diagnostic.code}-\${index}\`}><strong>{diagnostic.code}</strong> — {diagnostic.message}{diagnostic.suggestedCorrection ? \` \${diagnostic.suggestedCorrection}\` : ""}</li>)}</ul>}
+                  <div className="row-heading"><strong>Baris {row.rowNumber}</strong><span className={`outcome ${row.outcome.toLowerCase()}`}>{row.outcome.replace("_", " ")}</span></div>
+                  <p className="raw-preview">{Object.entries(row.rawData).slice(0, 5).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>
+                  {row.diagnostics.length > 0 && <ul className="diagnostics">{row.diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}-${index}`}><strong>{diagnostic.code}</strong> — {diagnostic.message}{diagnostic.suggestedCorrection ? ` ${diagnostic.suggestedCorrection}` : ""}</li>)}</ul>}
                 </article>)}
                 {rows.length === 0 && <p className="muted small">Tidak ada baris pada filter ini.</p>}
               </div>

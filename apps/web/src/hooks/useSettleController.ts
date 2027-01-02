@@ -6,6 +6,8 @@ import type {
   InvestigationCase, InvestigationDetail, MatchingResultRow, ImportRow,
 } from "../types.js";
 
+export type SettleController = ReturnType<typeof useSettleController>;
+
 /**
  * Owns SETTLE's page state and application workflows.
  * Components consume this controller; they do not perform network requests

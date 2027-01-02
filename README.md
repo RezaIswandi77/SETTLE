@@ -1,100 +1,170 @@
 # SETTLE
 
-**Payment Reconciliation & Discrepancy Investigation System** — full-stack engineering portfolio project.
+**Payment Reconciliation & Discrepancy Investigation System**
 
-SETTLE mengimpor transaksi pembayaran POS dan Xendit, menyimpan preview sebelum konfirmasi, menjalankan deterministic matching, menyediakan investigasi manual, dan menghasilkan laporan yang dapat ditelusuri.
+SETTLE is a full-stack application for importing POS and Xendit transaction exports, reviewing staged data, reconciling eligible payments with deterministic rules, investigating discrepancies, and exporting traceable reports.
 
-## Status implementasi
+The project is an engineering-focused MVP. It is not a certified accounting system and has not been validated against a merchant's production exports.
 
-Implementasi MVP tersedia di branch **feature/settle-foundation**. Branch **main** sengaja belum diubah; belum ada merge atau production deployment.
+## Product workflow
 
-### Sudah diimplementasikan
+1. Create a reconciliation workspace.
+2. Inspect and import a POS CSV or Xendit Transactions Report.
+3. Map POS columns and value semantics explicitly.
+4. Review accepted, needs-review, and rejected rows in a staging preview.
+5. Confirm accepted rows into the canonical transaction ledger.
+6. Run a deterministic POS-to-Xendit matching snapshot.
+7. Investigate unmatched, discrepant, or ambiguous results.
+8. Record human decisions in an append-only investigation event history.
+9. Review summary totals and export canonical transactions to CSV.
 
-- React + TypeScript + Vite frontend; Express + TypeScript API.
-- PostgreSQL + Prisma ORM dan versioned SQL migrations.
-- Registrasi/login/logout, HTTP-only session cookie, bcrypt, session hashing, rate limiting, dan server-side workspace authorization.
-- Reconciliation create/list/detail.
-- Generic CSV parser: UTF-8 validation, BOM, quoted fields, explicit delimiter/header configuration, resource limits.
-- POS mapping engine: exact header mapping, explicit value maps, decimal string normalization, diagnostics, source-value preservation.
-- Xendit adapter untuk current Transactions Report format; bukan legacy API VERSION_2.
-- Inspect, preview, staging rows, batch history, pagination, idempotency, duplicate-file detection, dan mapping configuration snapshot.
-- Atomic import confirmation: hanya baris ACCEPTED yang masuk ke canonical Transaction; NEEDS_REVIEW dan REJECTED tetap sebagai staging evidence.
-- Deterministic matching rule `reference-amount-currency-v1`: exact reference + currency + decimal amount, dengan hasil MATCHED, UNMATCHED, DISCREPANCY, atau AMBIGUOUS. Tidak ada fuzzy atau amount-only auto-match.
-- Matching run snapshots yang dapat diulang tanpa menimpa hasil historis.
-- Investigation cases untuk hasil non-matched, catatan, status lifecycle, resolusi manual, dan append-only audit events.
-- Reporting summary per source/currency/kind/status menggunakan PostgreSQL NUMERIC; CSV export dibatasi 10.000 baris dan melindungi text cells dari spreadsheet formula injection.
-- GitHub Actions: dependency audit, Prisma validation/generation, migration pada PostgreSQL 17 bersih, unit/integration tests, typecheck, dan production build.
+## Implemented capabilities
 
-### Batasan yang masih terbuka
+- React, TypeScript, and Vite web client; Express and TypeScript API.
+- PostgreSQL persistence through Prisma and versioned SQL migrations.
+- Email/password registration and login, HTTP-only session cookies, bcrypt password hashing, hashed session tokens, and server-side workspace scoping.
+- Reconciliation create/list/detail endpoints.
+- CSV parsing with UTF-8 validation, BOM handling, quoted fields, explicit delimiter/header settings, and resource limits.
+- Explicit POS column mapping, value maps, decimal normalization without floating-point money conversion, and row-level diagnostics.
+- Xendit adapter for the current Transactions Report export format; legacy API VERSION_2 is not treated as equivalent.
+- Import inspection, preview staging, batch history, pagination, idempotency, duplicate committed-file detection, and mapping snapshots.
+- Atomic import confirmation: only ACCEPTED rows are written to the canonical transaction table.
+- Versioned deterministic matching using exact reference, currency, and decimal amount; results are MATCHED, UNMATCHED, DISCREPANCY, or AMBIGUOUS.
+- Historical matching-run snapshots, investigation cases, notes, status transitions, resolution records, and audit events.
+- Summary reporting and bounded CSV export with spreadsheet formula-injection protection.
+- GitHub Actions validation covering dependency audit, Prisma validation/generation, clean and populated-schema migration rehearsals, unit/integration tests, type checking, production builds, and browser E2E.
 
-- Belum ada sanitized POS export atau real Xendit export untuk verifikasi kompatibilitas produksi. Fixture dalam repo bersifat sintetis.
-- Belum ada live Xendit API, bank statement import, settlement/payout reconciliation, cross-currency conversion, atau accounting journal.
-- Matching MVP tidak menangani partial payment, many-to-many allocation, fuzzy reference, refunds/reversals, fee/tax reconciliation, atau time-window matching.
-- Expiry preview diterapkan secara lazy saat daftar/detail/konfirmasi dibaca; belum ada background scheduler/cleanup worker.
-- Login/register rate limit masih process-local; deployment multi-instance memerlukan shared store.
-- Belum ada production deployment atau rehearsal migration terhadap database merchant yang sudah berisi data.
-- Trigger audit mencegah UPDATE/DELETE event melalui aplikasi/database biasa; administrator database dengan hak istimewa tetap dapat mengubah struktur atau menonaktifkannya.
+## Technology
 
-## Menjalankan lokal
+| Layer | Technology |
+| --- | --- |
+| Web | React 18, TypeScript, Vite |
+| API | Node.js, Express, TypeScript |
+| Database | PostgreSQL 17 |
+| ORM / migrations | Prisma 6 + SQL migrations |
+| Validation | Zod |
+| Tests | Node test runner, Supertest, Playwright |
+| CI | GitHub Actions |
 
-Persyaratan: Node.js 20+, npm 10+, Docker.
+## Requirements
 
-1. Salin `.env.example` menjadi `.env`.
-2. Jalankan PostgreSQL: `docker compose up -d`.
-3. Instal dependency: `npm ci`.
-4. Generate Prisma Client: `npm run db:generate`.
-5. Terapkan migrasi: `npm run db:deploy` (database kosong) atau `npm run db:migrate` untuk pengembangan.
-6. Jalankan aplikasi: `npm run dev`.
+- Node.js **24.11.0 or newer** (matches the repository engine requirement).
+- npm.
+- Docker Engine with Docker Compose v2.
+
+## Run locally
+
+1. Clone the repository and enter its root directory.
+2. Copy the example environment file:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+3. Start PostgreSQL:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   The local database initialization creates a least-privilege `settle_app` runtime role and a separate `settle_owner` migration role. The init script runs only when PostgreSQL initializes a fresh data volume.
+
+4. Install locked dependencies and generate Prisma Client:
+
+   ```sh
+   npm ci
+   npm run db:generate
+   ```
+
+5. Apply migrations using the migration-owner connection:
+
+   ```sh
+   DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
+   ```
+
+6. Start the API and web development servers:
+
+   ```sh
+   npm run dev
+   ```
+
+Local endpoints:
 
 - Web: http://localhost:5173
 - API: http://localhost:4000
-- Health: http://localhost:4000/health
+- Health check: http://localhost:4000/health
 
-### Pemeriksaan
+For an existing Docker volume, verify that both database roles and their grants exist. The initialization SQL is not rerun automatically for an existing volume. See [Database roles](docs/database-roles.md).
 
-- `NODE_ENV=test npm test` — unit dan integration tests; memerlukan database lokal khusus bernama `settle` yang sudah dimigrasikan. Integration test melakukan TRUNCATE terhadap tabel Workspace dan User. **Jangan arahkan DATABASE_URL ke database produksi atau data penting.**
-- `npm run typecheck` — TypeScript checks.
-- `npm run build` — production builds.
+## Environment variables
 
-## Alur utama
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Runtime database connection; use the least-privilege `settle_app` role. |
+| `MIGRATION_DATABASE_URL` | Local migration-owner connection; use only for Prisma migrations. |
+| `API_PORT` | API listening port (default: 4000). |
+| `WEB_ORIGIN` | Exact trusted frontend origin used by CORS and state-changing request origin checks. |
+| `VITE_API_BASE_URL` | Optional web API base URL. Leave unset for same-origin `/api` requests. |
+| `NODE_ENV` | Runtime mode; set to `production` behind HTTPS to enable secure session cookies. |
 
-1. Buat reconciliation.
-2. Upload CSV POS atau Xendit dan inspect struktur.
-3. Untuk POS, pilih exact source headers dan value maps secara eksplisit.
-4. Buat preview; baris menjadi ACCEPTED, NEEDS_REVIEW, atau REJECTED.
-5. Konfirmasi import; hanya ACCEPTED rows dipersist secara atomik.
-6. Jalankan matching setelah transaksi dari kedua sumber tersedia.
-7. Tinjau hasil dan buat investigation case untuk UNMATCHED, DISCREPANCY, atau AMBIGUOUS.
-8. Catat bukti dan resolusi manual.
-9. Buka laporan summary atau ekspor canonical transactions ke CSV.
+Do not use the migration-owner credentials as the API runtime credentials. Never commit a real `.env` file or production secrets.
 
-## Engineering constraints
+## Quality checks
 
-- Jangan gunakan JavaScript floating point untuk uang. Canonical money disimpan sebagai decimal text bersama currency dan nilai sumber asli.
-- Jangan menyamakan order/sale dengan payment tanpa memverifikasi semantik sumber.
-- Jangan auto-match hanya berdasarkan nominal atau reference yang tidak unik.
-- Payment status harus dibedakan dari settlement status.
-- Refund, reversal, fee, tax, dan net amount adalah dimensi terpisah.
-- Workspace authorization wajib ditegakkan di server.
-- Kandidat duplikat adalah sinyal untuk ditinjau, bukan bukti untuk menghapus transaksi.
-- Fixture POS dan Xendit yang tersedia bersifat sintetis.
+The latest recorded GitHub Actions run for the current feature-branch head completed successfully. Run these commands locally when changing the project:
 
-## Dokumentasi teknis
+```sh
+npm ci
+npm run db:generate
+npm run typecheck
+npm test
+npm run build
+```
 
-- `docs/csv-import-engine.md`
-- `docs/phase-02-pos-mapping-xendit-adapter.md`
-- `docs/phase-03-import-preview-domain-contract.md`
-- `docs/phase-03-physical-database-design.md`
-- `docs/phase-03.2-import-workflow.md`
-- `docs/phase-03.3-import-confirmation.md`
-- `docs/phase-04-matching-engine-contract.md`
-- `docs/phase-05-investigation-resolution-contract.md`
-- `docs/phase-06-reporting-export-contract.md`
+The integration tests require a dedicated PostgreSQL test database with migrations applied. They create and clean up test records. Never point test configuration at production or any database containing important data.
 
-## Catatan Xendit
+The CI pipeline additionally runs the populated-schema migration rehearsal and browser E2E workflow. See [Testing](docs/TESTING.md).
 
-Adapter mengikuti current Transactions Report format yang diperkenalkan pada Juli 2026. Jangan mencampurnya dengan legacy API report VERSION_2. Field transaksi, fee, VAT, withholding tax, net amount, payment date, settlement date, dan settlement status dipertahankan secara terpisah. Real-world compatibility tetap menunggu sampel ekspor nyata yang telah disamarkan.
+## Engineering decisions and constraints
 
-## Keamanan
+- Monetary values are preserved as decimal text; JavaScript floating-point arithmetic is not used for canonical money.
+- POS order/sale values are not assumed to represent successful payments.
+- Matching requires exact reference, currency, and amount. No fuzzy, amount-only, or reference-only auto-match is performed.
+- Duplicate candidates are surfaced for review; they are not silently deleted.
+- Payment status and settlement status remain separate concepts.
+- Fees, tax, converted amounts, and net amounts are stored as separate fields.
+- Workspace authorization is derived from the authenticated server-side session, not from a client-supplied workspace identifier.
+- Matching runs retain their own result snapshots; later runs do not rewrite earlier decisions.
 
-Password di-hash dengan bcrypt cost 12 dan dibatasi maksimum 72 byte UTF-8. Session token acak disimpan sebagai SHA-256 hash, berumur tujuh hari, dan dikirim melalui HTTP-only cookie. Endpoint mutasi memerlukan Origin yang sama dengan WEB_ORIGIN. Deployment production harus meninjau konfigurasi cookie, HTTPS, secret management, shared rate-limit storage, backup/restore, observability, dan migration rehearsal.
+See [Architecture](docs/ARCHITECTURE.md) and [Decision record](docs/DECISIONS.md) for rationale and trade-offs.
+
+## Current limitations
+
+- No sanitized merchant POS export or real Xendit export has been used for production-compatibility validation. Repository fixtures are synthetic.
+- No live Xendit API integration, bank-statement import, payout/settlement reconciliation, cross-currency conversion, or accounting journal.
+- Matching does not support partial payments, many-to-many allocation, fuzzy references, refunds/reversals, fee/tax reconciliation, or time-window matching.
+- Preview expiration is applied lazily when preview data is read or confirmed; there is no background cleanup worker.
+- Authentication rate limiting is process-local. Multi-instance deployments require a shared rate-limit store.
+- No production environment has been deployed or rehearsed against a merchant-owned database.
+- Operational readiness still requires production secret management, TLS/reverse-proxy configuration, backups and restore drills, monitoring, alerting, and a reviewed migration plan.
+
+SETTLE should therefore be described as a **tested, production-buildable MVP**, not as a live production service.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Development setup](docs/DEVELOPMENT.md)
+- [Testing strategy](docs/TESTING.md)
+- [Security model and limitations](docs/SECURITY.md)
+- [Deployment readiness](docs/deployment.md)
+- [Database roles](docs/database-roles.md)
+- [Engineering decisions](docs/DECISIONS.md)
+- [CSV import engine](docs/csv-import-engine.md)
+- [POS mapping and Xendit adapter](docs/phase-02-pos-mapping-xendit-adapter.md)
+- [Import preview domain contract](docs/phase-03-import-preview-domain-contract.md)
+- [Physical database design](docs/phase-03-physical-database-design.md)
+- [Import workflow](docs/phase-03.2-import-workflow.md)
+- [Import confirmation](docs/phase-03.3-import-confirmation.md)
+- [Matching engine contract](docs/phase-04-matching-engine-contract.md)
+- [Investigation and resolution contract](docs/phase-05-investigation-resolution-contract.md)
+- [Reporting and export contract](docs/phase-06-reporting-export-contract.md)

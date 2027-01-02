@@ -26,7 +26,7 @@ export function useImportController(options: Options) {
   function resetFile(next: File | null) {
     setFile(next); setInspection(null); setBatch(null); setRows([]); setMapping({}); feedback.setMessage("");
   }
-  function uploadHeaders() {
+  function uploadHeaders(): Record<string, string> {
     if (!file) throw new Error("Pilih file CSV terlebih dahulu.");
     return {
       "Content-Type": "application/octet-stream", "X-Import-Source": source,

@@ -73,6 +73,87 @@ test("authentication lifecycle and workspace boundaries", async () => {
     const reconciliationAId = createdA.body.data.id as string;
     const reconciliationBId = createdB.body.data.id as string;
 
+    const posCsv = [
+      "payment_id,order_ref,payment_type,payment_status,paid_amount,currency,paid_at",
+      '000123,ORDER-1001,Card Payment,Paid,"1.234,560",IDR,2026-12-30 17:01:15',
+      "",
+    ].join("\n");
+    const importPath = \`/api/reconciliations/\${reconciliationAId}/imports\`;
+    const importHeaders = {
+      Origin: trustedOrigin,
+      "Content-Type": "text/csv",
+      "X-Import-Source": "POS",
+      "X-Csv-Delimiter": ",",
+      "X-Csv-Header": "present",
+      "X-Import-File-Name": "pos-payment.csv",
+    };
+    const inspected = await firstAgent.post(\`\${importPath}/inspect\`)
+      .set(importHeaders)
+      .send(posCsv);
+    assert.equal(inspected.status, 200);
+    assert.deepEqual(inspected.body.data.headers, [
+      "payment_id", "order_ref", "payment_type", "payment_status",
+      "paid_amount", "currency", "paid_at",
+    ]);
+
+    const posMapping = {
+      mappingVersion: "test-v1",
+      columns: {
+        sourceRecordId: "payment_id",
+        reference: "order_ref",
+        transactionKind: "payment_type",
+        transactionStatus: "payment_status",
+        amount: "paid_amount",
+        currency: "currency",
+        paymentAt: "paid_at",
+      },
+      valueMaps: {
+        transactionKind: { "Card Payment": "PAYMENT" },
+        transactionStatus: { Paid: "SUCCESSFUL" },
+      },
+      decimal: { decimalSeparator: ",", groupSeparator: "." },
+      sourceTimezone: "Asia/Jakarta",
+    };
+    const idempotencyKey = \`import-\${randomUUID()}\`;
+    const previewRequest = () => firstAgent.post(\`\${importPath}/preview\`)
+      .set({
+        ...importHeaders,
+        "Idempotency-Key": idempotencyKey,
+        "X-Pos-Mapping": encodeURIComponent(JSON.stringify(posMapping)),
+      })
+      .send(posCsv);
+    const preview = await previewRequest();
+    assert.equal(preview.status, 201);
+    assert.equal(preview.body.data.status, "PREVIEW_READY");
+    assert.equal(preview.body.data.rowCount, 1);
+    assert.equal(preview.body.data.acceptedCount, 1);
+    const importBatchId = preview.body.data.id as string;
+
+    const previewRows = await firstAgent.get(\`\${importPath}/\${importBatchId}/rows\`);
+    assert.equal(previewRows.status, 200);
+    assert.equal(previewRows.body.data.length, 1);
+    assert.equal(previewRows.body.data[0].outcome, "ACCEPTED");
+    assert.equal(previewRows.body.data[0].canonicalData.amount.amount, "1234.560");
+
+    const replayed = await previewRequest();
+    assert.equal(replayed.status, 200);
+    assert.equal(replayed.body.replayed, true);
+    assert.equal(replayed.body.data.id, importBatchId);
+
+    const duplicateFile = await firstAgent.post(\`\${importPath}/preview\`)
+      .set({
+        ...importHeaders,
+        "Idempotency-Key": \`import-\${randomUUID()}\`,
+        "X-Pos-Mapping": encodeURIComponent(JSON.stringify(posMapping)),
+      })
+      .send(posCsv);
+    assert.equal(duplicateFile.status, 409);
+    assert.equal(duplicateFile.body.error.code, "DUPLICATE_IMPORT_FILE");
+
+    const crossWorkspaceImportRead = await secondAgent
+      .get(\`/api/reconciliations/\${reconciliationAId}/imports/\${importBatchId}\`);
+    assert.equal(crossWorkspaceImportRead.status, 404);
+
     const listA = await firstAgent.get("/api/reconciliations");
     assert.equal(listA.status, 200);
     assert.deepEqual(listA.body.data.map((row: { id: string }) => row.id), [reconciliationAId]);

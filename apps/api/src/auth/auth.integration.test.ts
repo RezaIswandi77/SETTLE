@@ -16,11 +16,13 @@ async function cleanDatabase() {
     throw new Error("Integration tests require NODE_ENV=test and a dedicated local database named settle.");
   }
   // Test teardown uses the migration owner. The append-only TRUNCATE guard is disabled only for this isolated test database cleanup.
+  await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" DISABLE TRIGGER "InvestigationEvent_append_only"');
   await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" DISABLE TRIGGER "InvestigationEvent_no_truncate"');
   try {
     await cleanupPrisma.$executeRawUnsafe('TRUNCATE TABLE "Workspace", "User" CASCADE');
   } finally {
     await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" ENABLE TRIGGER "InvestigationEvent_no_truncate"');
+    await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" ENABLE TRIGGER "InvestigationEvent_append_only"');
   }
 }
 

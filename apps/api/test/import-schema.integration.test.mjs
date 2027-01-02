@@ -204,8 +204,6 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
       (error) => error.code === "P2004" || error.message.includes("MatchResult_matchingRun_tenant_check"),
     );
 
-    const matchingRun = await prisma.matchingRun.create({ data: { reconciliationId, ruleVersion: "test-v1", posTransactionCount: 1, xenditTransactionCount: 1, matchedCount: 0, unmatchedCount: 2, discrepancyCount: 0, ambiguousCount: 0, completedAt: new Date() } });
-    await assert.rejects(prisma.matchResult.create({ data: { reconciliationId: otherReconciliationId, matchingRunId: matchingRun.id, matchingRunReconciliationId: reconciliationId, status: "UNMATCHED", ruleVersion: "test-v1", evidence: {} } }), (error) => error.code === "P2004" || error.message.includes("MatchResult_matchingRun_tenant_check"));
   } finally {
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });
   }

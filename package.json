@@ -2,9 +2,7 @@
   "name": "settle",
   "private": true,
   "version": "0.1.0",
-  "workspaces": [
-    "apps/*"
-  ],
+  "workspaces": ["apps/*"],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace @settle/api\" \"npm run dev --workspace @settle/web\"",
     "build": "npm run build --workspace @settle/api && npm run build --workspace @settle/web",
@@ -23,6 +21,6 @@
     "effect": "^3.22.1"
   },
   "engines": {
-    "node": ">=24.11.0"
+    "node": "24.11.x"
   }
 }

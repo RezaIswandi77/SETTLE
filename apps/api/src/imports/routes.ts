@@ -236,10 +236,9 @@ importRouter.post("/preview", uploadBody, async (request, response, next) => {
       response.status(200).json({ data: batchSummary(existingByKey), replayed: true });
       return;
     }
-    const duplicate = await prisma.importBatch.findUnique({
-      where: { reconciliationId_source_fileSha256: {
-        reconciliationId: found.reconciliation.id, source: metadata.source, fileSha256,
-      } },
+    const duplicate = await prisma.importBatch.findFirst({
+      where: { reconciliationId: found.reconciliation.id, source: metadata.source, fileSha256, status: "COMMITTED" },
+      orderBy: { committedAt: "desc" },
     });
     if (duplicate) {
       response.status(409).json({
@@ -459,6 +458,7 @@ importRouter.post("/:batchId/confirm", async (request, response, next) => {
     if (typeof error === "object" && error !== null && "code" in error) {
       const code = String((error as { code: unknown }).code);
       if (code === "NO_ACCEPTED_IMPORT_ROWS") { fail(response, 422, code, error instanceof Error ? error.message : "Tidak ada baris yang dapat disimpan."); return; }
+      if (code === "P2002") { fail(response, 409, "DUPLICATE_COMMITTED_IMPORT", "File ini sudah dikonfirmasi pada rekonsiliasi tersebut. Preview lain tidak dapat dikonfirmasi."); return; }
       if (code === "IMPORT_CONFIRMATION_CONFLICT") { fail(response, 409, code, error instanceof Error ? error.message : "Konfirmasi import bertabrakan."); return; }
     }
     next(error);

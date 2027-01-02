@@ -152,7 +152,6 @@ model ImportBatch {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  @@unique([reconciliationId, source, fileSha256])
   @@unique([reconciliationId, idempotencyKey])
   @@unique([id, reconciliationId])
   @@index([reconciliationId, status, createdAt])
@@ -236,7 +235,8 @@ model MatchResult {
   posTransactionId   String?
   xenditTransactionId String?
   matchingRunId      String?
-  matchingRun        MatchingRun?      @relation(fields: [matchingRunId], references: [id], onDelete: Cascade)
+  matchingRunReconciliationId String?
+  matchingRun        MatchingRun?      @relation(fields: [matchingRunId, matchingRunReconciliationId], references: [id, reconciliationId], onDelete: Cascade)
   status             MatchStatus
   ruleVersion        String
   evidence           Json
@@ -270,6 +270,7 @@ model MatchingRun {
   reconciliation         Reconciliation    @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
   results                MatchResult[]
 
+  @@unique([id, reconciliationId])
   @@index([reconciliationId, startedAt])
 }
 

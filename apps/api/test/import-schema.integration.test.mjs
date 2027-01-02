@@ -13,6 +13,8 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
   const batchId = `it_batch_${suffix}`;
 
   try {
+    const role = await prisma.$queryRawUnsafe("SELECT rolsuper FROM pg_roles WHERE rolname = current_user");
+    assert.equal(role[0]?.rolsuper, false, "API database role must not be a PostgreSQL superuser");
     await prisma.workspace.create({ data: { id: workspaceId, name: "Import schema integration test" } });
     await prisma.reconciliation.createMany({
       data: [
@@ -117,16 +119,30 @@ test("PostgreSQL import schema preserves canonical money and enforces staging in
       (error) => error.code === "P2002",
     );
 
+    await prisma.importBatch.create({
+      data: {
+        reconciliationId,
+        source: "XENDIT",
+        status: "RECEIVED",
+        originalFileName: "retry-preview.csv",
+        fileSha256: "a".repeat(64),
+        idempotencyKey: `retry-key-${suffix}`,
+        requestFingerprint: "corrected-mapping-fingerprint",
+      },
+    });
+
+    await prisma.importBatch.update({ where: { id: batchId }, data: { status: "COMMITTED", committedAt: new Date() } });
+
     await assert.rejects(
       prisma.importBatch.create({
         data: {
           reconciliationId,
           source: "XENDIT",
-          status: "RECEIVED",
-          originalFileName: "duplicate-file.csv",
+          status: "COMMITTED",
+          originalFileName: "duplicate-committed-file.csv",
           fileSha256: "a".repeat(64),
-          idempotencyKey: `different-key-${suffix}`,
-          requestFingerprint: "different-file-request",
+          idempotencyKey: `committed-duplicate-${suffix}`,
+          requestFingerprint: "duplicate-commit",
         },
       }),
       (error) => error.code === "P2002",

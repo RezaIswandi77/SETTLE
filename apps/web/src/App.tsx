@@ -44,15 +44,6 @@ export default function App() {
   const [resolutionNote, setResolutionNote] = useState("");
   const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
 
-  async function api(path: string, init: RequestInit = {}) {
-    const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
-    const payload = await response.json().catch(() => ({})) as {
-      data?: unknown; error?: { message?: string; code?: string }; pagination?: unknown;
-    };
-    if (!response.ok) throw new Error(payload.error?.message ?? "Permintaan gagal.");
-    return payload;
-  }
-
   async function loadBatchHistory(reconciliationId = selectedId) {
     if (!reconciliationId) { setBatchHistory([]); return; }
     const result = await api(`/api/reconciliations/${reconciliationId}/imports`) as unknown as { data: ImportBatch[] };

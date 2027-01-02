@@ -1,0 +1,93 @@
+name: SETTLE CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: settle_owner
+          POSTGRES_PASSWORD: settle_owner
+          POSTGRES_DB: settle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U settle_owner -d settle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://settle_app:settle_app@localhost:5432/settle?schema=public
+      MIGRATION_DATABASE_URL: postgresql://settle_owner:settle_owner@localhost:5432/settle?schema=public
+      API_PORT: 4000
+      WEB_ORIGIN: http://localhost:5173
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.11
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Create least-privilege runtime database role
+        run: |
+          psql "postgresql://settle_owner:settle_owner@localhost:5432/settle" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE settle_app LOGIN PASSWORD 'settle_app';
+          GRANT CONNECT ON DATABASE settle TO settle_app;
+          GRANT USAGE ON SCHEMA public TO settle_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO settle_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO settle_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE settle_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO settle_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE settle_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO settle_app;
+          SQL
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Validate Prisma schema
+        run: npx prisma validate --schema apps/api/prisma/schema.prisma
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Apply migrations to clean PostgreSQL
+        run: DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
+      - name: Rehearse migrations against populated legacy schema
+        run: bash apps/api/test/migrations/populated-upgrade.sh
+      - name: Unit tests
+        run: npm test
+      - name: PostgreSQL import schema integration tests
+        run: node --test apps/api/test/*.integration.test.mjs
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Install browser E2E tooling
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Browser end-to-end tests
+        run: npx playwright test
+      - name: Verify web artifact has no developer API URL
+        run: |
+          if grep -R --fixed-strings "localhost:4000" apps/web/dist; then
+            echo "Web artifact contains a developer-only API URL."
+            exit 1
+          fi
+      - name: Upload production build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: settle-build-${{ github.sha }}
+          path: |
+            apps/api/dist/
+            apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7

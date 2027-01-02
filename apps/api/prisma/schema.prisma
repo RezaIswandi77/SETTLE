@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ImportSource {
+  POS
+  XENDIT
+}
+
+enum ImportStatus {
+  RECEIVED
+  PREVIEW_READY
+  COMMITTED
+  FAILED
+  EXPIRED
+}
+
+enum ImportRowOutcome {
+  ACCEPTED
+  NEEDS_REVIEW
+  REJECTED
+}
+
+enum TransactionKind {
+  SALE
+  PAYMENT
+  REFUND
+  REVERSAL
+  FEE
+  TAX
+  OTHER
+}
+
+enum MatchStatus {
+  MATCHED
+  UNMATCHED
+  DISCREPANCY
+  AMBIGUOUS
+}
+
+enum MatchingRunStatus {
+  COMPLETED
+}
+
+enum InvestigationStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  RESOLVED
+}
+
+enum InvestigationEventType {
+  CREATED
+  STATUS_CHANGED
+  NOTE_ADDED
+  RESOLVED
+}
+
+enum InvestigationResolutionCode {
+  DATA_ENTRY_ERROR
+  MISSING_PROVIDER_RECORD
+  DUPLICATE_SOURCE_RECORD
+  AMOUNT_DIFFERENCE_CONFIRMED
+  PROVIDER_DELAY
+  REFUND_OR_REVERSAL
+  OTHER
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  passwordHash String
+  memberships  WorkspaceMember[]
+  sessions     Session[]
+  investigationEvents InvestigationEvent[]
+  resolvedCases InvestigationCase[] @relation("CaseResolver")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model Workspace {
+  id             String            @id @default(cuid())
+  name           String
+  memberships    WorkspaceMember[]
+  reconciliations Reconciliation[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Reconciliation {
+  id          String        @id @default(cuid())
+  workspaceId String
+  name        String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  importBatches ImportBatch[]
+  matchResults MatchResult[]
+  matchingRuns MatchingRun[]
+  investigationCases InvestigationCase[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+model ImportBatch {
+  id                String       @id @default(cuid())
+  reconciliationId  String
+  source            ImportSource
+  status            ImportStatus @default(RECEIVED)
+  originalFileName  String
+  fileSha256        String
+  idempotencyKey    String?
+  requestFingerprint String?
+  mappingVersion    String?
+  mappingConfig     Json?
+  rowCount          Int          @default(0)
+  acceptedCount     Int          @default(0)
+  reviewCount       Int          @default(0)
+  rejectedCount     Int          @default(0)
+  expiresAt         DateTime?
+  committedAt       DateTime?
+  reconciliation    Reconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  rows              ImportRow[]
+  transactions      Transaction[]
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([reconciliationId, idempotencyKey])
+  @@unique([id, reconciliationId])
+  @@index([reconciliationId, status, createdAt])
+}
+
+model ImportRow {
+  id             String           @id @default(cuid())
+  importBatchId  String
+  rowNumber      Int
+  outcome        ImportRowOutcome
+  rawData        Json
+  canonicalData  Json?
+  diagnostics    Json
+  importBatch    ImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now())
+
+  @@unique([importBatchId, rowNumber])
+  @@index([importBatchId, outcome, rowNumber])
+}
+
+model Transaction {
+  id                       String        @id @default(cuid())
+  reconciliationId         String
+  importBatchId            String
+  source                   ImportSource
+  sourceRecordId           String?
+  reference                String?
+  providerTransactionId    String?
+  providerProductId        String?
+  transactionKind          String?
+  transactionStatus        String?
+  settlementStatus         String?
+
+  // Deprecated compatibility fields retained for existing transaction records.
+  currency                 String?
+  amountMinor              BigInt?
+  kind                     TransactionKind?
+  paymentStatus            String?
+  occurredAt               DateTime?
+
+  amountCurrency           String?
+  amountDecimal            String?       @db.Text
+  amountRaw                String?       @db.Text
+  convertedCurrency        String?
+  convertedDecimal         String?       @db.Text
+  convertedRaw             String?       @db.Text
+  feeCurrency              String?
+  feeDecimal               String?       @db.Text
+  feeRaw                   String?       @db.Text
+  feeVatCurrency           String?
+  feeVatDecimal            String?       @db.Text
+  feeVatRaw                String?       @db.Text
+  withholdingTaxCurrency   String?
+  withholdingTaxDecimal    String?       @db.Text
+  withholdingTaxRaw        String?       @db.Text
+  netAmountCurrency        String?
+  netAmountDecimal         String?       @db.Text
+  netAmountRaw             String?       @db.Text
+
+  sourceCreatedAt          String?       @db.Text
+  sourcePaymentAt          String?       @db.Text
+  sourceSettlementAt       String?       @db.Text
+  sourceEstimatedSettlementAt String?    @db.Text
+  sourceTimezone           String?
+  rawData                  Json
+
+  importBatch              ImportBatch   @relation(fields: [importBatchId, reconciliationId], references: [id, reconciliationId], onDelete: Cascade)
+  posMatchResults          MatchResult[] @relation("PosTransaction")
+  xenditMatchResults       MatchResult[] @relation("XenditTransaction")
+  createdAt                DateTime      @default(now())
+
+  @@unique([id, reconciliationId])
+  @@index([reconciliationId, source, reference])
+  @@index([importBatchId])
+  @@index([reconciliationId, providerTransactionId])
+}
+
+model MatchResult {
+  id                 String           @id @default(cuid())
+  reconciliationId   String
+  posTransactionId   String?
+  xenditTransactionId String?
+  matchingRunId      String?
+  matchingRunReconciliationId String?
+  matchingRun        MatchingRun?      @relation(fields: [matchingRunId, matchingRunReconciliationId], references: [id, reconciliationId], onDelete: Cascade)
+  status             MatchStatus
+  ruleVersion        String
+  evidence           Json
+  reconciliation     Reconciliation   @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  posTransaction     Transaction?     @relation("PosTransaction", fields: [posTransactionId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
+  xenditTransaction  Transaction?     @relation("XenditTransaction", fields: [xenditTransactionId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
+  investigationNotes InvestigationNote[]
+  investigationCase InvestigationCase?
+  createdAt          DateTime         @default(now())
+
+  @@index([reconciliationId, status])
+  @@unique([matchingRunId, posTransactionId])
+  @@unique([matchingRunId, xenditTransactionId])
+  @@index([matchingRunId, status])
+  @@unique([id, reconciliationId])
+}
+
+model MatchingRun {
+  id                     String            @id @default(cuid())
+  reconciliationId       String
+  ruleVersion            String
+  status                 MatchingRunStatus @default(COMPLETED)
+  posTransactionCount    Int
+  xenditTransactionCount Int
+  matchedCount           Int
+  unmatchedCount         Int
+  discrepancyCount       Int
+  ambiguousCount         Int
+  startedAt              DateTime          @default(now())
+  completedAt            DateTime
+  reconciliation         Reconciliation    @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  results                MatchResult[]
+
+  @@unique([id, reconciliationId])
+  @@index([reconciliationId, startedAt])
+}
+
+model InvestigationCase {
+  id               String                       @id @default(cuid())
+  reconciliationId String
+  matchResultId    String                       @unique
+  status           InvestigationStatus          @default(OPEN)
+  resolutionCode   InvestigationResolutionCode?
+  resolutionNote   String?                      @db.Text
+  resolvedAt       DateTime?
+  resolvedByUserId String?
+  reconciliation   Reconciliation               @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  matchResult      MatchResult                  @relation(fields: [matchResultId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
+  resolvedBy       User?                        @relation("CaseResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  events           InvestigationEvent[]
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+
+  @@index([reconciliationId, status, createdAt])
+  @@unique([matchResultId, reconciliationId])
+}
+
+model InvestigationEvent {
+  id                  String                       @id @default(cuid())
+  investigationCaseId String
+  actorUserId         String
+  eventType           InvestigationEventType
+  fromStatus          InvestigationStatus?
+  toStatus            InvestigationStatus?
+  note                String?                      @db.Text
+  resolutionCode      InvestigationResolutionCode?
+  metadata            Json?
+  investigationCase   InvestigationCase            @relation(fields: [investigationCaseId], references: [id], onDelete: Cascade)
+  actor               User                         @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  createdAt           DateTime                     @default(now())
+
+  @@index([investigationCaseId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model InvestigationNote {
+  id            String             @id @default(cuid())
+  matchResultId String
+  status        InvestigationStatus @default(OPEN)
+  note          String
+  matchResult   MatchResult        @relation(fields: [matchResultId], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now())
+
+  @@index([matchResultId, createdAt])
+}

@@ -1,0 +1,28 @@
+{
+  "name": "settle",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace @settle/api\" \"npm run dev --workspace @settle/web\"",
+    "build": "npm run build --workspace @settle/api && npm run build --workspace @settle/web",
+    "typecheck": "npm run typecheck --workspace @settle/api && npm run typecheck --workspace @settle/web",
+    "db:generate": "npm run db:generate --workspace @settle/api",
+    "db:migrate": "npm run db:migrate --workspace @settle/api",
+    "db:deploy": "npm run db:deploy --workspace @settle/api",
+    "test": "node --import tsx --test apps/api/src/auth/*.test.ts apps/api/src/imports/*.test.ts apps/api/src/matching/*.test.ts apps/api/src/reports/*.test.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}

@@ -78,7 +78,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
       '000123,ORDER-1001,Card Payment,Paid,"1.234,560",IDR,2026-12-30 17:01:15',
       "",
     ].join("\n");
-    const importPath = \`/api/reconciliations/\${reconciliationAId}/imports\`;
+    const importPath = `/api/reconciliations/${reconciliationAId}/imports`;
     const importHeaders = {
       Origin: trustedOrigin,
       "Content-Type": "text/csv",
@@ -87,7 +87,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
       "X-Csv-Header": "present",
       "X-Import-File-Name": "pos-payment.csv",
     };
-    const inspected = await firstAgent.post(\`\${importPath}/inspect\`)
+    const inspected = await firstAgent.post(`${importPath}/inspect`)
       .set(importHeaders)
       .send(posCsv);
     assert.equal(inspected.status, 200);
@@ -114,8 +114,8 @@ test("authentication lifecycle and workspace boundaries", async () => {
       decimal: { decimalSeparator: ",", groupSeparator: "." },
       sourceTimezone: "Asia/Jakarta",
     };
-    const idempotencyKey = \`import-\${randomUUID()}\`;
-    const previewRequest = () => firstAgent.post(\`\${importPath}/preview\`)
+    const idempotencyKey = `import-${randomUUID()}`;
+    const previewRequest = () => firstAgent.post(`${importPath}/preview`)
       .set({
         ...importHeaders,
         "Idempotency-Key": idempotencyKey,
@@ -129,7 +129,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(preview.body.data.acceptedCount, 1);
     const importBatchId = preview.body.data.id as string;
 
-    const previewRows = await firstAgent.get(\`\${importPath}/\${importBatchId}/rows\`);
+    const previewRows = await firstAgent.get(`${importPath}/${importBatchId}/rows`);
     assert.equal(previewRows.status, 200);
     assert.equal(previewRows.body.data.length, 1);
     assert.equal(previewRows.body.data[0].outcome, "ACCEPTED");
@@ -140,10 +140,10 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(replayed.body.replayed, true);
     assert.equal(replayed.body.data.id, importBatchId);
 
-    const duplicateFile = await firstAgent.post(\`\${importPath}/preview\`)
+    const duplicateFile = await firstAgent.post(`${importPath}/preview`)
       .set({
         ...importHeaders,
-        "Idempotency-Key": \`import-\${randomUUID()}\`,
+        "Idempotency-Key": `import-${randomUUID()}`,
         "X-Pos-Mapping": encodeURIComponent(JSON.stringify(posMapping)),
       })
       .send(posCsv);
@@ -151,7 +151,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(duplicateFile.body.error.code, "DUPLICATE_IMPORT_FILE");
 
     const crossWorkspaceImportRead = await secondAgent
-      .get(\`/api/reconciliations/\${reconciliationAId}/imports/\${importBatchId}\`);
+      .get(`/api/reconciliations/${reconciliationAId}/imports/${importBatchId}`);
     assert.equal(crossWorkspaceImportRead.status, 404);
 
     const listA = await firstAgent.get("/api/reconciliations");

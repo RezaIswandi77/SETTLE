@@ -1,17 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
-import { getWorkspaceScope } from "../workspaces/scope.js";
+import { getReconciliationContext } from "../workspaces/authorization.js";
 import { buildTransactionsCsv, MAX_REPORT_EXPORT_ROWS } from "./csv.js";
 export const reportRouter=Router({mergeParams:true});
-async function authorized(request:any,response:any){
- const scope=getWorkspaceScope(request,response);if(!scope)return null;
- const reconciliation=await prisma.reconciliation.findFirst({where:{id:request.params.reconciliationId,workspaceId:scope.workspaceId},select:{id:true}});
- if(!reconciliation){response.status(404).json({error:{code:"RECONCILIATION_NOT_FOUND",message:"Rekonsiliasi tidak ditemukan."}});return null;}
- return reconciliation;
-}
 reportRouter.get("/summary",async(request,response,next)=>{
  try{
-  const reconciliation=await authorized(request,response);if(!reconciliation)return;
+  const context=await getReconciliationContext(request,response);if(!context)return;
+  const { reconciliation } = context;
   const totals=await prisma.$queryRawUnsafe<Array<{source:string;currency:string|null;transactionKind:string|null;transactionStatus:string|null;transactionCount:bigint;amountCount:bigint;invalidAmountCount:bigint;totalAmount:string|null}>>(
    'SELECT t."source"::text AS source,t."amountCurrency" AS currency,t."transactionKind",t."transactionStatus",COUNT(*)::bigint AS "transactionCount",COUNT(*) FILTER (WHERE t."amountDecimal" ~ $2)::bigint AS "amountCount",COUNT(*) FILTER (WHERE t."amountDecimal" IS NOT NULL AND t."amountDecimal" !~ $2)::bigint AS "invalidAmountCount",SUM(CASE WHEN t."amountDecimal" ~ $2 THEN CAST(t."amountDecimal" AS NUMERIC) END)::text AS "totalAmount" FROM "Transaction" t INNER JOIN "ImportBatch" b ON b."id"=t."importBatchId" AND b."reconciliationId"=t."reconciliationId" WHERE t."reconciliationId" = $1 AND b."status" = \'COMMITTED\' AND t."amountDecimal" IS NOT NULL GROUP BY t."source",t."amountCurrency",t."transactionKind",t."transactionStatus" ORDER BY t."source",t."amountCurrency",t."transactionKind",t."transactionStatus"',
    reconciliation.id, "^-?[0-9]+(\\.[0-9]+)?$"

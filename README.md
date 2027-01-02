@@ -26,7 +26,7 @@ Pekerjaan aktif berada di branch **feature/settle-foundation**. Branch **main** 
 
 - Konfirmasi import atomik dan persistence baris ACCEPTED ke tabel Transaction.
 - Deterministic matching berbasis exact reference, currency, dan decimal amount dengan immutable run snapshots.
-- Discrepancy investigation dan resolution workflow.
+- Investigation cases untuk hasil non-matched, resolution manual, dan append-only audit events.
 - Audit trail operasional dan reporting.
 - Expiry worker untuk menandai batch preview kedaluwarsa secara terjadwal.
 - Snapshot konfigurasi mapping lengkap untuk reproduksibilitas preview.

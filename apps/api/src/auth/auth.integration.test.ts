@@ -209,6 +209,31 @@ test("authentication lifecycle and workspace boundaries", async () => {
     const matchingHistory = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/matching-runs");
     assert.equal(matchingHistory.status, 200);
     assert.equal(matchingHistory.body.data.length, 1);
+    const discrepancyResult = matchingResults.body.data.find((item: { status: string }) => item.status === "DISCREPANCY");
+    assert.ok(discrepancyResult);
+    const caseCreated = await firstAgent.post("/api/reconciliations/" + reconciliationAId + "/investigations")
+      .set({ Origin: trustedOrigin }).send({ matchResultId: discrepancyResult.id });
+    assert.equal(caseCreated.status, 201);
+    const caseId = caseCreated.body.data.id as string;
+    const noteAdded = await firstAgent.post("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId + "/notes")
+      .set({ Origin: trustedOrigin }).send({ note: "Memeriksa perbedaan nominal terhadap bukti POS." });
+    assert.equal(noteAdded.status, 201);
+    const statusChanged = await firstAgent.patch("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId + "/status")
+      .set({ Origin: trustedOrigin }).send({ status: "UNDER_INVESTIGATION" });
+    assert.equal(statusChanged.status, 200);
+    const resolved = await firstAgent.post("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId + "/resolve")
+      .set({ Origin: trustedOrigin }).send({ resolutionCode: "AMOUNT_DIFFERENCE_CONFIRMED", note: "Perbedaan nominal dikonfirmasi melalui bukti transaksi sumber." });
+    assert.equal(resolved.status, 200);
+    assert.equal(resolved.body.data.status, "RESOLVED");
+    const caseDetail = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId);
+    assert.equal(caseDetail.status, 200);
+    assert.equal(caseDetail.body.data.events.length, 4);
+    assert.equal(caseDetail.body.data.events[3].eventType, "RESOLVED");
+    await assert.rejects(
+      prisma.investigationEvent.update({ where: { id: caseDetail.body.data.events[0].id }, data: { note: "tamper" } }),
+      /append-only/,
+    );
+
 
 
 
@@ -217,6 +242,12 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(importHistory.body.data.length, 2);
 
 
+
+
+    const crossWorkspaceInvestigation = await secondAgent
+      .get("/api/reconciliations/" + reconciliationAId + "/investigations")
+      .set({ Origin: trustedOrigin });
+    assert.equal(crossWorkspaceInvestigation.status, 404);
 
     const crossWorkspaceMatching = await secondAgent
       .post("/api/reconciliations/" + reconciliationAId + "/matching-runs")

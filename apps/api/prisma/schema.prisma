@@ -53,12 +53,31 @@ enum InvestigationStatus {
   RESOLVED
 }
 
+enum InvestigationEventType {
+  CREATED
+  STATUS_CHANGED
+  NOTE_ADDED
+  RESOLVED
+}
+
+enum InvestigationResolutionCode {
+  DATA_ENTRY_ERROR
+  MISSING_PROVIDER_RECORD
+  DUPLICATE_SOURCE_RECORD
+  AMOUNT_DIFFERENCE_CONFIRMED
+  PROVIDER_DELAY
+  REFUND_OR_REVERSAL
+  OTHER
+}
+
 model User {
   id           String          @id @default(cuid())
   email        String          @unique
   passwordHash String
   memberships  WorkspaceMember[]
   sessions     Session[]
+  investigationEvents InvestigationEvent[]
+  resolvedCases InvestigationCase[] @relation("CaseResolver")
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 }
@@ -103,6 +122,7 @@ model Reconciliation {
   importBatches ImportBatch[]
   matchResults MatchResult[]
   matchingRuns MatchingRun[]
+  investigationCases InvestigationCase[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -224,12 +244,14 @@ model MatchResult {
   posTransaction     Transaction?     @relation("PosTransaction", fields: [posTransactionId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
   xenditTransaction  Transaction?     @relation("XenditTransaction", fields: [xenditTransactionId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
   investigationNotes InvestigationNote[]
+  investigationCase InvestigationCase?
   createdAt          DateTime         @default(now())
 
   @@index([reconciliationId, status])
   @@unique([matchingRunId, posTransactionId])
   @@unique([matchingRunId, xenditTransactionId])
   @@index([matchingRunId, status])
+  @@unique([id, reconciliationId])
 }
 
 model MatchingRun {
@@ -249,6 +271,43 @@ model MatchingRun {
   results                MatchResult[]
 
   @@index([reconciliationId, startedAt])
+}
+
+model InvestigationCase {
+  id               String                       @id @default(cuid())
+  reconciliationId String
+  matchResultId    String                       @unique
+  status           InvestigationStatus          @default(OPEN)
+  resolutionCode   InvestigationResolutionCode?
+  resolutionNote   String?                      @db.Text
+  resolvedAt       DateTime?
+  resolvedByUserId String?
+  reconciliation   Reconciliation               @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  matchResult      MatchResult                  @relation(fields: [matchResultId, reconciliationId], references: [id, reconciliationId], onDelete: Restrict)
+  resolvedBy       User?                        @relation("CaseResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  events           InvestigationEvent[]
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+
+  @@index([reconciliationId, status, createdAt])
+}
+
+model InvestigationEvent {
+  id                  String                       @id @default(cuid())
+  investigationCaseId String
+  actorUserId         String
+  eventType           InvestigationEventType
+  fromStatus          InvestigationStatus?
+  toStatus            InvestigationStatus?
+  note                String?                      @db.Text
+  resolutionCode      InvestigationResolutionCode?
+  metadata            Json?
+  investigationCase   InvestigationCase            @relation(fields: [investigationCaseId], references: [id], onDelete: Cascade)
+  actor               User                         @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  createdAt           DateTime                     @default(now())
+
+  @@index([investigationCaseId, createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model InvestigationNote {

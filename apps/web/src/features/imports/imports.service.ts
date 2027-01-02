@@ -16,7 +16,7 @@ export const importsService = {
     return (await api(`/api/reconciliations/${reconciliationId}/imports/${batchId}/rows?${query}`) as { data: ImportRow[] }).data;
   },
   confirm: async (reconciliationId: string, batchId: string) =>
-    api(`/api/reconciliations/${reconciliationId}/imports/${batchId}/confirm`, {
+    (async () => await api(`/api/reconciliations/${reconciliationId}/imports/${batchId}/confirm`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-    }) as Promise<{ data: { persistedCount: number }; replayed?: boolean }>,
+    }) as unknown as { data: { persistedCount: number }; replayed?: boolean })(),
 };

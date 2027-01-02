@@ -60,6 +60,8 @@ jobs:
         run: npm run db:generate
       - name: Apply migrations to clean PostgreSQL
         run: DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
+      - name: Rehearse migrations against populated legacy schema
+        run: bash apps/api/test/migrations/populated-upgrade.sh
       - name: Unit tests
         run: npm test
       - name: PostgreSQL import schema integration tests

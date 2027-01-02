@@ -151,6 +151,23 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(duplicateFile.body.error.code, "DUPLICATE_IMPORT_FILE");
 
 
+
+    const confirmed = await firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin });
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.body.data.status, "COMMITTED");
+    assert.equal(confirmed.body.data.persistedCount, 1);
+    const persistedPos = await prisma.transaction.findMany({ where: { importBatchId }, orderBy: { createdAt: "asc" } });
+    assert.equal(persistedPos.length, 1);
+    assert.equal(persistedPos[0].amountDecimal, "1234.560");
+    assert.equal(persistedPos[0].amountCurrency, "IDR");
+    assert.equal(persistedPos[0].amountRaw, "1.234,560");
+    assert.equal(persistedPos[0].sourcePaymentAt, "2026-12-30 17:01:15");
+    assert.equal(persistedPos[0].kind, null);
+    const confirmedReplay = await firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin });
+    assert.equal(confirmedReplay.status, 200);
+    assert.equal(confirmedReplay.body.replayed, true);
+    assert.equal(await prisma.transaction.count({ where: { importBatchId } }), 1);
+
     const xenditCsv = [
       "Status,Type,Channel Category,Channel,Account Number,Currency,Amount,Converted Currency,Converted Amount,Settlement Currency,Transaction Fee Amount,Transaction VAT Amount,Withholding Tax Amount,Net Amount Currency,Net Amount,Debit/Credit,Reference,Transaction ID,Product ID,Payment Session ID,Payment Link ID,Created,Payment Date,Timezone,Description,Settlement Status,Settlement Date,Estimated Settlement Date,Failure Reason",
       'SUCCESSFUL,PAYMENT,EWALLET,OVO,,IDR,100000,,,IDR,2000,220,0,IDR,97780,CREDIT,ORDER-1001,xnd_synthetic_txn_001,synthetic_product_001,,,2026-12-30T10:00:00Z,2026-12-30T10:01:15Z,+0000,"Synthetic successful payment, settled",SETTLED,2026-12-30T10:05:00Z,,',
@@ -178,6 +195,12 @@ test("authentication lifecycle and workspace boundaries", async () => {
     const importHistory = await firstAgent.get(importPath);
     assert.equal(importHistory.status, 200);
     assert.equal(importHistory.body.data.length, 2);
+
+
+    const crossWorkspaceConfirm = await secondAgent
+      .post("/api/reconciliations/" + reconciliationAId + "/imports/" + importBatchId + "/confirm")
+      .set({ Origin: trustedOrigin });
+    assert.equal(crossWorkspaceConfirm.status, 404);
 
     const crossWorkspaceImportRead = await secondAgent
       .get(`/api/reconciliations/${reconciliationAId}/imports/${importBatchId}`);

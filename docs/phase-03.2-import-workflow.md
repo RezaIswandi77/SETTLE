@@ -107,3 +107,19 @@ The CI integration test exercises:
 - cross-workspace batch access rejection.
 
 GitHub Actions also validates Prisma schema, applies migrations to clean PostgreSQL, runs the test suite, typechecks, and builds both applications.
+
+
+## Phase 03.3 — Import Confirmation & Canonical Persistence
+
+Implemented on the feature branch.
+
+- `POST /:batchId/confirm` confirms only batches in `PREVIEW_READY` and only before `expiresAt`.
+- A conditional transition from `PREVIEW_READY` to `COMMITTED` is the concurrency gate. State transition and canonical inserts share one database transaction.
+- Only `ACCEPTED` rows are persisted. `NEEDS_REVIEW` and `REJECTED` remain staging evidence.
+- A batch with zero accepted rows cannot be committed.
+- Repeated confirmation returns the existing result without inserting duplicates.
+- Expired previews transition to `EXPIRED` when confirmation is attempted. Scheduled expiry/cleanup remains separate.
+- Full POS mapping configuration is stored in `ImportBatch.mappingConfig`; Xendit stores an adapter identifier/version snapshot.
+- Original money strings, currencies, source timestamps, statuses, and raw source values are preserved. Legacy minor-unit fields remain null for new canonical writes.
+
+This is not production deployment or validation against real merchant exports.

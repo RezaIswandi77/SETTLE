@@ -172,6 +172,22 @@ export default function App() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka batch."); }
   }
 
+
+  async function confirmBatch(batchId: string) {
+    if (!selectedId) return;
+    if (!window.confirm("Simpan seluruh baris ACCEPTED ke transaksi rekonsiliasi? Baris NEEDS_REVIEW dan REJECTED tidak akan disimpan.")) return;
+    setBusy(true); setMessage("");
+    try {
+      const result = await api("/api/reconciliations/" + selectedId + "/imports/" + batchId + "/confirm", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+      }) as { data: { persistedCount: number }; replayed?: boolean };
+      setMessage(result.data.persistedCount + " transaksi berhasil dikonfirmasi" + (result.replayed ? " (permintaan sebelumnya sudah diproses)" : "") + ".");
+      await openBatch(batchId);
+      await loadBatchHistory(selectedId);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal mengonfirmasi import."); }
+    finally { setBusy(false); }
+  }
+
   async function createPreview() {
     if (!selectedId || !file || !inspection) { setMessage("Periksa file terlebih dahulu."); return; }
     setBusy(true); setMessage(""); setBatch(null); setRows([]);
@@ -303,6 +319,10 @@ export default function App() {
                 <div className="rejected"><strong>{batch.rejectedCount}</strong><span>Rejected</span></div>
               </div>
               <p className="hint">Data masih berada di staging preview. Belum ada transaksi yang ditulis ke ledger.</p>
+              {batch.status === "PREVIEW_READY" && <button className="button" disabled={busy || batch.acceptedCount === 0 || Boolean(batch.expiresAt && new Date(batch.expiresAt).getTime() <= Date.now())} onClick={() => void confirmBatch(batch.id)}>
+                {busy ? "Menyimpan…" : "Konfirmasi " + batch.acceptedCount + " baris ACCEPTED"}
+              </button>}
+              {batch.status === "COMMITTED" && <p className="hint">Import telah dikonfirmasi. Baris ACCEPTED sudah tersimpan sebagai transaksi kanonis.</p>}
               <div className="section-title"><h3>Baris hasil import</h3><select aria-label="Filter hasil import" value={rowFilter} onChange={async (event) => { const value = event.target.value; setRowFilter(value); await loadRows(batch.id, value); }}><option value="ALL">Semua status</option><option value="ACCEPTED">Accepted</option><option value="NEEDS_REVIEW">Needs review</option><option value="REJECTED">Rejected</option></select></div>
               <div className="rows-list">
                 {rows.map((row) => <article className="import-row" key={row.id}>

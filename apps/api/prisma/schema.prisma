@@ -114,6 +114,7 @@ model ImportBatch {
   idempotencyKey    String?
   requestFingerprint String?
   mappingVersion    String?
+  mappingConfig     Json?
   rowCount          Int          @default(0)
   acceptedCount     Int          @default(0)
   reviewCount       Int          @default(0)

@@ -24,12 +24,12 @@ Pekerjaan aktif berada di branch **feature/settle-foundation**. Branch **main** 
 
 ### Belum diimplementasikan
 
-- Konfirmasi import dan persistence transaksi ke tabel Transaction.
+- Konfirmasi import atomik dan persistence baris ACCEPTED ke tabel Transaction.
 - Reconciliation matching engine.
 - Discrepancy investigation dan resolution workflow.
 - Audit trail operasional dan reporting.
 - Expiry worker untuk menandai batch preview kedaluwarsa secara terjadwal.
-- Penyimpanan lengkap konfigurasi mapping yang dipakai (saat ini batch menyimpan mappingVersion dan request fingerprint, bukan seluruh konfigurasi).
+- Snapshot konfigurasi mapping lengkap untuk reproduksibilitas preview.
 - Verifikasi kompatibilitas dengan ekspor POS/Xendit nyata yang telah disamarkan.
 - Deployment production.
 
@@ -72,7 +72,7 @@ Perintah pemeriksaan:
 2. Upload file CSV dan periksa struktur.
 3. Untuk POS, petakan exact source headers dan value maps secara eksplisit.
 4. Buat preview; baris diklasifikasikan sebagai ACCEPTED, NEEDS_REVIEW, atau REJECTED.
-5. Preview disimpan ke ImportBatch dan ImportRow; belum ada transaksi yang ditulis ke ledger.
+5. Tinjau hasil preview dan konfirmasi; hanya baris ACCEPTED yang ditulis secara atomik ke ledger.
 
 Batas upload saat ini: 10 MiB dan 10.000 data rows. Delimiter dan mode header harus dinyatakan eksplisit. POS adapter saat ini memerlukan header; Xendit adapter juga memerlukan header.
 

@@ -19,6 +19,7 @@
 - Use HTTPS and secure production cookies.
 - Use a secret manager for database passwords and application configuration.
 - Replace the process-local authentication rate limiter with a shared store before running more than one API instance.
+- If the API runs behind a reverse proxy, configure Express `trust proxy` for the exact trusted proxy topology before relying on client-IP rate limits. Do not trust arbitrary forwarded headers; otherwise requests may all appear to originate from the proxy or clients may spoof their apparent IP.
 - Restrict database network access and keep the runtime role separate from the migration owner.
 - Establish encrypted backups, restore drills, monitoring, alerting, and an incident-response process.
 - Review data retention and privacy obligations before onboarding real merchant data.

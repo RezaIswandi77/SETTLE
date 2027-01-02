@@ -1,10 +1,11 @@
 import { fieldLabels } from "../constants.js";
+import type { Account } from "../types.js";
 import type { SettleController } from "../hooks/useSettleController.js";
 
-type Props = { controller: SettleController };
+type Props = { controller: SettleController; account: Account };
 
-export function WorkspaceScreen({ controller }: Props) {
-  const { account, busy, message, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, rowFilter, setRowFilter, matchingRuns, selectedMatchingRun, setSelectedMatchingRun, matchingResults, setMatchingResults, matchingPage, matchingPageCount, investigationCases, selectedInvestigation, setSelectedInvestigation, investigationNote, setInvestigationNote, resolutionCode, setResolutionCode, resolutionNote, setResolutionNote, reportSummary, loadBatchHistory, loadMatchingRuns, loadMatchingPage, openMatchingRun, runMatching, loadReportSummary, exportTransactionsCsv, loadInvestigationCases, openInvestigation, createInvestigation, addInvestigationNote, changeInvestigationStatus, resolveInvestigation, createReconciliation, resetFile, inspectFile, loadRows, openBatch, confirmBatch, createPreview } = controller;
+export function WorkspaceScreen({ controller, account }: Props) {
+  const { busy, message, reconciliations, selectedId, setSelectedId, newName, setNewName, source, setSource, file, delimiter, setDelimiter, headerMode, setHeaderMode, inspection, setInspection, mapping, setMapping, kindMapText, setKindMapText, statusMapText, setStatusMapText, decimalSeparator, setDecimalSeparator, groupSeparator, setGroupSeparator, sourceTimezone, setSourceTimezone, batch, setBatch, batchHistory, rows, setRows, rowFilter, setRowFilter, matchingRuns, selectedMatchingRun, setSelectedMatchingRun, matchingResults, setMatchingResults, matchingPage, matchingPageCount, investigationCases, selectedInvestigation, setSelectedInvestigation, investigationNote, setInvestigationNote, resolutionCode, setResolutionCode, resolutionNote, setResolutionNote, reportSummary, loadBatchHistory, loadMatchingRuns, loadMatchingPage, openMatchingRun, runMatching, loadReportSummary, exportTransactionsCsv, loadInvestigationCases, openInvestigation, createInvestigation, addInvestigationNote, changeInvestigationStatus, resolveInvestigation, createReconciliation, resetFile, inspectFile, loadRows, openBatch, confirmBatch, createPreview } = controller;
   return <>
 
       <section className="dashboard-heading">

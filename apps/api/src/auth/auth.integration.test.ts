@@ -236,6 +236,14 @@ test("authentication lifecycle and workspace boundaries", async () => {
       .set({ Origin: trustedOrigin }).send({ resolutionCode: "AMOUNT_DIFFERENCE_CONFIRMED", note: "Perbedaan nominal dikonfirmasi melalui bukti transaksi sumber." });
     assert.equal(resolved.status, 200);
     assert.equal(resolved.body.data.status, "RESOLVED");
+
+    const noteAfterResolution = await firstAgent
+      .post("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId + "/notes")
+      .set({ Origin: trustedOrigin })
+      .send({ note: "This note must be rejected after the case is resolved." });
+    assert.equal(noteAfterResolution.status, 409);
+    assert.equal(noteAfterResolution.body.error.code, "INVESTIGATION_ALREADY_RESOLVED");
+
     const caseDetail = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/investigations/" + caseId);
     assert.equal(caseDetail.status, 200);
     assert.equal(caseDetail.body.data.events.length, 4);

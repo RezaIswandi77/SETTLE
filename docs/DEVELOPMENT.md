@@ -13,6 +13,8 @@ cp .env.example .env
 docker compose up -d
 npm ci
 npm run db:generate
+set -a && . ./.env && set +a
+set -a && . ./.env && set +a
 DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
 npm run dev
 ```
@@ -25,6 +27,7 @@ The local Compose setup initializes PostgreSQL with two roles:
 For schema changes during development, create and apply migrations using the migration-owner URL:
 
 ```sh
+set -a && . ./.env && set +a
 DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:migrate
 ```
 

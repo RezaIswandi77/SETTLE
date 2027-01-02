@@ -5,7 +5,7 @@
 SETTLE is deployed as one Vercel project from the repository root:
 
 - The React/Vite frontend is built into `apps/web/dist` and served as static assets.
-- `api/index.ts` exports the existing Express application as a Vercel Node.js Function.
+- `api/index.mjs` exports the existing Express application as a Vercel Node.js Function.
 - `/api/*` and `/health` are rewritten to that function.
 - All other paths fall back to `index.html` for client-side routing.
 - The frontend uses same-origin `/api` requests; do not set `VITE_API_BASE_URL` for this topology.

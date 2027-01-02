@@ -11,7 +11,7 @@ type InspectResult = {
 };
 type ImportBatch = {
   id: string; source: string; status: string; originalFileName: string; rowCount: number;
-  acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null;
+  acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
 type ImportRow = {
   id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;

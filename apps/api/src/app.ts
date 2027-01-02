@@ -8,6 +8,7 @@ import { reconciliationRouter } from "./workspaces/routes.js";
 import { importRouter } from "./imports/routes.js";
 import { matchingRouter } from "./matching/routes.js";
 import { investigationRouter } from "./investigations/routes.js";
+import { reportRouter } from "./reports/routes.js";
 
 export const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/reconciliations", requireTrustedOrigin, reconciliationRouter);
 app.use("/api/reconciliations/:reconciliationId/imports", requireTrustedOrigin, importRouter);
 app.use("/api/reconciliations/:reconciliationId/matching-runs", requireTrustedOrigin, matchingRouter);
 app.use("/api/reconciliations/:reconciliationId/investigations", requireTrustedOrigin, investigationRouter);
+app.use("/api/reconciliations/:reconciliationId/reports", requireTrustedOrigin, reportRouter);
 
 app.use((_request, response) => {
   response.status(404).json({

@@ -223,6 +223,17 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(caseDetail.status, 200);
     assert.equal(caseDetail.body.data.events.length, 4);
     assert.equal(caseDetail.body.data.events[3].eventType, "RESOLVED");
+    const reportSummary = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/reports/summary");
+    assert.equal(reportSummary.status, 200);
+    assert.equal(reportSummary.body.data.totalTransactions, 3);
+    assert.equal(reportSummary.body.data.latestMatchingRun.discrepancyCount, 1);
+    assert.ok(reportSummary.body.data.totals.some((row: { source: string; currency: string; totalAmount: string }) => row.source === "POS" && row.currency === "IDR" && row.totalAmount === "1234.560"));
+    const transactionCsv = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/reports/transactions.csv");
+    assert.equal(transactionCsv.status, 200);
+    assert.match(transactionCsv.headers["content-type"], /text\/csv/);
+    assert.match(transactionCsv.text, /1234.560/);
+    assert.match(transactionCsv.text, /ORDER-1001/);
+
     await assert.rejects(
       prisma.investigationEvent.update({ where: { id: caseDetail.body.data.events[0].id }, data: { note: "tamper" } }),
       /append-only/,
@@ -237,6 +248,10 @@ test("authentication lifecycle and workspace boundaries", async () => {
 
 
 
+
+
+    const crossWorkspaceReport = await secondAgent.get("/api/reconciliations/" + reconciliationAId + "/reports/summary");
+    assert.equal(crossWorkspaceReport.status, 404);
 
     const crossWorkspaceInvestigation = await secondAgent
       .get("/api/reconciliations/" + reconciliationAId + "/investigations")

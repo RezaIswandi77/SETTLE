@@ -27,7 +27,7 @@ Pekerjaan aktif berada di branch **feature/settle-foundation**. Branch **main** 
 - Konfirmasi import atomik dan persistence baris ACCEPTED ke tabel Transaction.
 - Deterministic matching berbasis exact reference, currency, dan decimal amount dengan immutable run snapshots.
 - Investigation cases untuk hasil non-matched, resolution manual, dan append-only audit events.
-- Audit trail operasional dan reporting.
+- Reporting per currency dengan agregasi PostgreSQL NUMERIC dan CSV export formula-safe.
 - Expiry worker untuk menandai batch preview kedaluwarsa secara terjadwal.
 - Snapshot konfigurasi mapping lengkap untuk reproduksibilitas preview.
 - Verifikasi kompatibilitas dengan ekspor POS/Xendit nyata yang telah disamarkan.

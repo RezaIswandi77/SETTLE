@@ -14,6 +14,7 @@ type ImportBatch = {
   acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
 type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
+type ReportSummary = { totalTransactions: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
 type InvestigationCase = { id: string; matchResultId: string; status: string; resolutionCode: string | null; resolutionNote: string | null; resolvedAt: string | null; createdAt: string };
 type InvestigationDetail = InvestigationCase & { events: { id: string; eventType: string; fromStatus: string | null; toStatus: string | null; note: string | null; resolutionCode: string | null; createdAt: string; actor: { email: string } }[]; matchResult: { status: string; ruleVersion: string; evidence: unknown } };
 type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
@@ -61,6 +62,7 @@ export default function App() {
   const [investigationNote, setInvestigationNote] = useState("");
   const [resolutionCode, setResolutionCode] = useState("OTHER");
   const [resolutionNote, setResolutionNote] = useState("");
+  const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
 
   async function api(path: string, init: RequestInit = {}) {
     const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
@@ -107,11 +109,37 @@ export default function App() {
       setMatchingResults(rows.data);
       await loadMatchingRuns(selectedId);
       await loadInvestigationCases(selectedId);
+      await loadReportSummary(selectedId);
       setMessage("Matching selesai. Hasil disimpan sebagai snapshot; transaksi sumber tidak diubah.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Matching gagal dijalankan."); }
     finally { setBusy(false); }
   }
 
+
+
+  async function loadReportSummary(reconciliationId = selectedId) {
+    if (!reconciliationId) { setReportSummary(null); return; }
+    const result = await api("/api/reconciliations/" + reconciliationId + "/reports/summary") as unknown as { data: ReportSummary };
+    setReportSummary(result.data);
+  }
+
+  async function exportTransactionsCsv() {
+    if (!selectedId) return;
+    setBusy(true);
+    try {
+      const response = await fetch(apiBaseUrl + "/api/reconciliations/" + selectedId + "/reports/transactions.csv", { credentials: "include" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: { message?: string } };
+        throw new Error(payload.error?.message ?? "Ekspor gagal.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl; anchor.download = "settle-reconciliation-" + selectedId + ".csv";
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(objectUrl);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Ekspor gagal."); }
+    finally { setBusy(false); }
+  }
 
   async function loadInvestigationCases(reconciliationId = selectedId) {
     if (!reconciliationId) { setInvestigationCases([]); setSelectedInvestigation(null); return; }
@@ -164,6 +192,7 @@ export default function App() {
       });
       await openInvestigation(selectedInvestigation.id);
       await loadInvestigationCases(selectedId);
+      await loadReportSummary(selectedId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal mengubah status kasus."); }
     finally { setBusy(false); }
   }
@@ -179,6 +208,7 @@ export default function App() {
       setResolutionNote("");
       await openInvestigation(selectedInvestigation.id);
       await loadInvestigationCases(selectedId);
+      await loadReportSummary(selectedId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyelesaikan investigasi."); }
     finally { setBusy(false); }
   }
@@ -191,6 +221,7 @@ export default function App() {
       await loadBatchHistory(result.data[0].id);
       await loadMatchingRuns(result.data[0].id);
       await loadInvestigationCases(result.data[0].id);
+      await loadReportSummary(result.data[0].id);
     }
   }
 
@@ -206,6 +237,7 @@ export default function App() {
           await loadBatchHistory(result.data[0].id);
           await loadMatchingRuns(result.data[0].id);
           await loadInvestigationCases(result.data[0].id);
+          await loadReportSummary(result.data[0].id);
         }
       })
       .catch(() => setMessage(""));
@@ -306,6 +338,7 @@ export default function App() {
       setMessage(result.data.persistedCount + " transaksi berhasil dikonfirmasi" + (result.replayed ? " (permintaan sebelumnya sudah diproses)" : "") + ".");
       await openBatch(batchId);
       await loadBatchHistory(selectedId);
+      await loadReportSummary(selectedId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal mengonfirmasi import."); }
     finally { setBusy(false); }
   }
@@ -379,7 +412,7 @@ export default function App() {
             <button className="button compact" disabled={busy}>Buat</button>
           </form>
           <div className="reconciliation-list">
-            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); void loadMatchingRuns(item.id); void loadInvestigationCases(item.id); setSelectedMatchingRun(null); setMatchingResults([]); setSelectedInvestigation(null); }}>
+            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); void loadMatchingRuns(item.id); void loadInvestigationCases(item.id); void loadReportSummary(item.id); setSelectedMatchingRun(null); setMatchingResults([]); setSelectedInvestigation(null); }}>
               <span>{item.name}</span><small>{new Date(item.createdAt).toLocaleDateString("id-ID")}</small>
             </button>)}
             {reconciliations.length === 0 && <p className="muted small">Belum ada rekonsiliasi. Buat satu untuk memulai.</p>}
@@ -469,6 +502,22 @@ export default function App() {
               </button>)}
             </div>}
 
+
+            <section className="report-panel">
+              <div className="section-title"><div><p className="eyebrow">STEP 06</p><h3>Laporan rekonsiliasi</h3></div>
+                <div className="top-actions"><button className="quiet-button" onClick={() => void loadReportSummary()}>Refresh</button><button className="button compact" disabled={busy} onClick={() => void exportTransactionsCsv()}>Unduh CSV</button></div>
+              </div>
+              {reportSummary && <>
+                <p className="hint">{reportSummary.totalTransactions} transaksi kanonis · Total dikelompokkan per mata uang; tidak ada konversi lintas mata uang.</p>
+                <div className="rows-list">
+                  {reportSummary.totals.map((row,index) => <article className="import-row" key={row.source + "-" + row.currency + "-" + row.transactionKind + "-" + row.transactionStatus + "-" + index}>
+                    <div className="row-heading"><strong>{row.source} · {row.currency ?? "Currency tidak tersedia"}</strong><small>{row.transactionKind ?? "Jenis tidak tersedia"} · {row.transactionStatus ?? "Status tidak tersedia"}</small></div>
+                    <p className="raw-preview">{row.transactionCount} transaksi · {row.amountCount} nominal · Total {row.totalAmount ?? "—"}</p>
+                  </article>)}
+                </div>
+                <p className="hint">Investigasi: {reportSummary.investigations.map((item) => item.status + " " + item.count).join(" · ") || "Belum ada kasus"}.</p>
+              </>}
+            </section>
             {matchingResults.some((item) => item.status !== "MATCHED") && <div className="investigation-panel">
               <div className="section-title"><div><p className="eyebrow">STEP 05</p><h3>Investigasi selisih</h3></div></div>
               <div className="rows-list">

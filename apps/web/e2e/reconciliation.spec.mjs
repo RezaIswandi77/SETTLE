@@ -62,15 +62,17 @@ test("complete POS-to-Xendit reconciliation, investigation, reporting, and logou
   await page.getByRole("button", { name: "Konfirmasi 2 baris ACCEPTED" }).click();
   await expect(page.getByText(/2 transaksi berhasil dikonfirmasi/)).toBeVisible();
 
-  // Matching produces one exact match and one provider-only unmatched result.
+  // Matching identifies one amount discrepancy and one provider-only unmatched result.
   await page.getByRole("button", { name: "Jalankan matching" }).click();
   await expect(page.getByText(/Matching selesai/)).toBeVisible();
-  await expect(page.locator(".matching-panel .metrics div").nth(0).locator("strong")).toHaveText("1");
+  await expect(page.locator(".matching-panel .metrics div").nth(0).locator("strong")).toHaveText("0");
   await expect(page.locator(".matching-panel .metrics div").nth(1).locator("strong")).toHaveText("1");
+  await expect(page.locator(".matching-panel .metrics div").nth(2).locator("strong")).toHaveText("1");
   await expect(page.getByText("ORDER-1002", { exact: true })).toBeVisible();
 
   // Resolve the unmatched provider transaction with an auditable human decision.
-  await page.getByRole("button", { name: "Buat kasus investigasi" }).click();
+  const unmatchedRow = page.locator(".investigation-panel .import-row").filter({ hasText: "ORDER-1002" });
+  await unmatchedRow.getByRole("button", { name: "Buat kasus investigasi" }).click();
   await expect(page.getByRole("heading", { name: "OPEN", exact: true })).toBeVisible();
   await page.getByLabel("Catatan investigasi").fill("Provider record has no corresponding POS payment in this reconciliation.");
   await page.getByRole("button", { name: "Tambah catatan" }).click();

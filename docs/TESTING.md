@@ -22,11 +22,23 @@ The GitHub Actions workflow runs the following against a PostgreSQL 17 service:
 npm ci
 npm run db:generate
 npm run typecheck
-npm test
+set -a && . ./.env && set +a
+NODE_ENV=test npm test
 npm run build
 ```
 
-The database-backed tests require a dedicated test database with migrations already applied. Use a disposable database and the least-privilege application role. The populated migration rehearsal creates and drops a database named `settle_rehearsal`; run it only against an isolated local/CI PostgreSQL instance.
+The database-backed tests require a dedicated local database named `settle` with migrations already applied. The API tests connect using `DATABASE_URL`; test cleanup uses `MIGRATION_DATABASE_URL`. Set `NODE_ENV=test` so the test suite's safety guard permits its cleanup operations. Use only a disposable local database; never point either URL at production or data you need to preserve. The populated migration rehearsal creates and drops a database named `settle_rehearsal`; run it only against an isolated local/CI PostgreSQL instance.
+
+For browser E2E locally, install the CI-pinned Playwright runner without changing the lockfile, install Chromium, then run the suite with the same local environment loaded:
+
+```sh
+npm install --no-save --package-lock=false @playwright/test@1.57.0
+npx playwright install chromium
+set -a && . ./.env && set +a
+NODE_ENV=test npx playwright test
+```
+
+The E2E test starts the API and web dev servers through Playwright's `webServer` configuration.
 
 ## Evidence and limits
 

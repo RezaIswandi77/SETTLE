@@ -290,6 +290,7 @@ model InvestigationCase {
   updatedAt        DateTime                     @updatedAt
 
   @@index([reconciliationId, status, createdAt])
+  @@unique([matchResultId, reconciliationId])
 }
 
 model InvestigationEvent {

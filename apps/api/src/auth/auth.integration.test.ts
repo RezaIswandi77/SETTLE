@@ -8,15 +8,9 @@ import { app } from "../app.js";
 const trustedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 
 async function cleanDatabase() {
-  await prisma.investigationNote.deleteMany();
-  await prisma.matchResult.deleteMany();
-  await prisma.transaction.deleteMany();
-  await prisma.importBatch.deleteMany();
-  await prisma.reconciliation.deleteMany();
-  await prisma.session.deleteMany();
-  await prisma.workspaceMember.deleteMany();
-  await prisma.workspace.deleteMany();
-  await prisma.user.deleteMany();
+  // Integration tests run against an isolated test database; TRUNCATE is used
+  // for teardown because immutable audit-event triggers reject row DELETE.
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "Workspace", "User" CASCADE');
 }
 
 test("authentication lifecycle and workspace boundaries", async () => {

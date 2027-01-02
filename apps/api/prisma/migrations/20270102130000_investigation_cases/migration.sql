@@ -19,6 +19,7 @@ CREATE TABLE "InvestigationCase" (
   CONSTRAINT "InvestigationCase_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "InvestigationCase_matchResultId_key" ON "InvestigationCase"("matchResultId");
+CREATE UNIQUE INDEX "InvestigationCase_matchResultId_reconciliationId_key" ON "InvestigationCase"("matchResultId","reconciliationId");
 CREATE INDEX "InvestigationCase_reconciliationId_status_createdAt_idx" ON "InvestigationCase"("reconciliationId","status","createdAt");
 CREATE TABLE "InvestigationEvent" (
   "id" TEXT NOT NULL,

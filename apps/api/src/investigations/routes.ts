@@ -59,6 +59,7 @@ investigationRouter.post("/:caseId/notes",async(request,response,next)=>{
   const body=noteSchema.safeParse(request.body);if(!body.success){error(response,400,"INVESTIGATION_NOTE_INVALID","Catatan harus berisi 1–2.000 karakter.");return;}
   const item=await prisma.investigationCase.findFirst({where:{id:request.params.caseId,reconciliationId:ctx.reconciliation.id},select:{id:true,status:true}});
   if(!item){error(response,404,"INVESTIGATION_NOT_FOUND","Kasus investigasi tidak ditemukan.");return;}
+  if(item.status==="RESOLVED"){error(response,409,"INVESTIGATION_ALREADY_RESOLVED","Kasus yang sudah diselesaikan tidak menerima catatan baru.");return;}
   const event=await prisma.investigationEvent.create({data:{investigationCaseId:item.id,actorUserId:ctx.scope.userId,eventType:"NOTE_ADDED",note:body.data.note}});
   response.status(201).json({data:event});
  }catch(e){next(e);}

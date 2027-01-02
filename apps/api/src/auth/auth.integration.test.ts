@@ -158,11 +158,12 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(confirmed.body.data.persistedCount, 1);
     const persistedPos = await prisma.transaction.findMany({ where: { importBatchId }, orderBy: { createdAt: "asc" } });
     assert.equal(persistedPos.length, 1);
-    assert.equal(persistedPos[0].amountDecimal, "1234.560");
-    assert.equal(persistedPos[0].amountCurrency, "IDR");
-    assert.equal(persistedPos[0].amountRaw, "1.234,560");
-    assert.equal(persistedPos[0].sourcePaymentAt, "2026-12-30 17:01:15");
-    assert.equal(persistedPos[0].kind, null);
+    const persisted = persistedPos[0]!;
+    assert.equal(persisted.amountDecimal, "1234.560");
+    assert.equal(persisted.amountCurrency, "IDR");
+    assert.equal(persisted.amountRaw, "1.234,560");
+    assert.equal(persisted.sourcePaymentAt, "2026-12-30 17:01:15");
+    assert.equal(persisted.kind, null);
     const confirmedReplay = await firstAgent.post(importPath + "/" + importBatchId + "/confirm").set({ Origin: trustedOrigin });
     assert.equal(confirmedReplay.status, 200);
     assert.equal(confirmedReplay.body.replayed, true);

@@ -88,6 +88,14 @@ test("complete POS-to-Xendit reconciliation, investigation, reporting, and logou
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^settle-reconciliation-.*\.csv$/);
 
+  // A failed logout must not clear the authenticated workspace while the server
+  // session cookie is still valid.
+  await page.route("**/api/auth/logout", (route) => route.abort());
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page.getByRole("heading", { name: "Import transaksi" })).toBeVisible();
+  await expect(page.getByText(/Failed to fetch|fetch failed|NetworkError/i)).toBeVisible();
+  await page.unroute("**/api/auth/logout");
+
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page.getByRole("heading", { name: "Masuk ke SETTLE" })).toBeVisible();
 });

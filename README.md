@@ -112,13 +112,14 @@ Do not use the migration-owner credentials as the API runtime credentials. Never
 
 ## Quality checks
 
-The latest recorded GitHub Actions run for the current feature-branch head completed successfully. Run these commands locally when changing the project:
+Run these commands locally when changing the project:
 
 ```sh
 npm ci
 npm run db:generate
 npm run typecheck
-npm test
+set -a && . ./.env && set +a
+NODE_ENV=test npm test
 npm run build
 ```
 

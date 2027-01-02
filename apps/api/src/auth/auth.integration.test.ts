@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { prisma } from "../lib/prisma.js";
 import { app } from "../app.js";
 
 const trustedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+const cleanupPrisma = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL } } });
 
 async function cleanDatabase() {
   const databaseUrl = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/invalid");
@@ -13,8 +15,13 @@ async function cleanDatabase() {
   if (process.env.NODE_ENV !== "test" || !safeHosts.has(databaseUrl.hostname) || databaseUrl.pathname !== "/settle") {
     throw new Error("Integration tests require NODE_ENV=test and a dedicated local database named settle.");
   }
-  // TRUNCATE is test-only teardown; immutable audit-event triggers reject row DELETE.
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "Workspace", "User" CASCADE');
+  // Test teardown uses the migration owner. The append-only TRUNCATE guard is disabled only for this isolated test database cleanup.
+  await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" DISABLE TRIGGER "InvestigationEvent_no_truncate"');
+  try {
+    await cleanupPrisma.$executeRawUnsafe('TRUNCATE TABLE "Workspace", "User" CASCADE');
+  } finally {
+    await cleanupPrisma.$executeRawUnsafe('ALTER TABLE "InvestigationEvent" ENABLE TRIGGER "InvestigationEvent_no_truncate"');
+  }
 }
 
 test("authentication lifecycle and workspace boundaries", async () => {
@@ -428,3 +435,5 @@ test("authentication lifecycle and workspace boundaries", async () => {
     await cleanDatabase();
   }
 });
+
+test.after(async () => { await cleanupPrisma.$disconnect(); });

@@ -43,7 +43,7 @@ jobs:
         run: npm ci
       - name: Create least-privilege runtime database role
         run: |
-          psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          psql "postgresql://settle_owner:settle_owner@localhost:5432/settle" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE settle_app LOGIN PASSWORD 'settle_app';
           GRANT CONNECT ON DATABASE settle TO settle_app;
           GRANT USAGE ON SCHEMA public TO settle_app;

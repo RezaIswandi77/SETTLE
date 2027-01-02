@@ -33,13 +33,15 @@ test("register, create reconciliation, preview and confirm a POS CSV", async ({ 
   for (const [id, value] of Object.entries(mappings)) {
     await page.locator(`#${id}`).selectOption(value);
   }
+  await page.locator("#decimal-separator").selectOption(",");
+  await page.locator("#group-separator").selectOption(".");
   await page.locator("#kind-map").fill('{"Card Payment":"PAYMENT"}');
   await page.locator("#status-map").fill('{"Paid":"SUCCESSFUL"}');
 
   await page.getByRole("button", { name: "Buat import preview" }).click();
   await expect(page.getByRole("heading", { name: "pos-payment-sample.synthetic.csv" })).toBeVisible();
-  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Needs review", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".metrics .accepted strong")).toHaveText("1");
+  await expect(page.locator(".metrics .review strong")).toHaveText("1");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Konfirmasi 1 baris ACCEPTED" }).click();

@@ -68,7 +68,7 @@ test("complete POS-to-Xendit reconciliation, investigation, reporting, and logou
   await expect(page.locator(".matching-panel .metrics div").nth(0).locator("strong")).toHaveText("0");
   await expect(page.locator(".matching-panel .metrics div").nth(1).locator("strong")).toHaveText("1");
   await expect(page.locator(".matching-panel .metrics div").nth(2).locator("strong")).toHaveText("1");
-  await expect(page.getByText("ORDER-1002", { exact: true })).toBeVisible();
+  await expect(page.locator(".investigation-panel .import-row").filter({ hasText: "ORDER-1002" })).toBeVisible();
 
   // Resolve the unmatched provider transaction with an auditable human decision.
   const unmatchedRow = page.locator(".investigation-panel .import-row").filter({ hasText: "ORDER-1002" });

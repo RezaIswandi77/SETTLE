@@ -14,7 +14,7 @@ type ImportBatch = {
   acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
 type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
-type ReportSummary = { totalTransactions: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; invalidAmountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
+type ReportSummary = { totalTransactions: number; legacyExcludedCount: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; invalidAmountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
 type InvestigationCase = { id: string; matchResultId: string; status: string; resolutionCode: string | null; resolutionNote: string | null; resolvedAt: string | null; createdAt: string };
 type InvestigationDetail = InvestigationCase & { events: { id: string; eventType: string; fromStatus: string | null; toStatus: string | null; note: string | null; resolutionCode: string | null; createdAt: string; actor: { email: string } }[]; matchResult: { status: string; ruleVersion: string; evidence: unknown } };
 type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
@@ -22,7 +22,7 @@ type ImportRow = {
   id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;
   canonicalData: unknown; diagnostics: { code: string; severity: string; message: string; suggestedCorrection: string | null }[];
 };
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
 const fieldLabels: Record<string, string> = {
   sourceRecordId: "ID pembayaran sumber", reference: "Reference / order ID", amount: "Nominal pembayaran",
   currency: "Mata uang", transactionKind: "Jenis transaksi", transactionStatus: "Status transaksi",
@@ -509,7 +509,7 @@ export default function App() {
                 <div className="top-actions"><button className="quiet-button" onClick={() => void loadReportSummary()}>Refresh</button><button className="button compact" disabled={busy} onClick={() => void exportTransactionsCsv()}>Unduh CSV</button></div>
               </div>
               {reportSummary && <>
-                <p className="hint">{reportSummary.totalTransactions} transaksi kanonis · Total dikelompokkan per mata uang; tidak ada konversi lintas mata uang.</p>
+                <p className="hint">{reportSummary.totalTransactions} transaksi kanonis · {reportSummary.legacyExcludedCount} data legacy tanpa nominal kanonis dikecualikan. Total dikelompokkan per mata uang; tidak ada konversi lintas mata uang.</p>
                 <div className="rows-list">
                   {reportSummary.totals.map((row,index) => <article className="import-row" key={row.source + "-" + row.currency + "-" + row.transactionKind + "-" + row.transactionStatus + "-" + index}>
                     <div className="row-heading"><strong>{row.source} · {row.currency ?? "Currency tidak tersedia"}</strong><small>{row.transactionKind ?? "Jenis tidak tersedia"} · {row.transactionStatus ?? "Status tidak tersedia"}</small></div>

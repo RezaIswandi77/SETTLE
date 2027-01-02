@@ -23,7 +23,8 @@ reportRouter.get("/summary",async(request,response,next)=>{
 });
 reportRouter.get("/transactions.csv",async(request,response,next)=>{
  try{
-  const reconciliation=await authorized(request,response);if(!reconciliation)return;
+  const context=await getReconciliationContext(request,response);if(!context)return;
+  const { reconciliation } = context;
   const count=await prisma.transaction.count({where:{reconciliationId:reconciliation.id,importBatch:{is:{status:"COMMITTED"}},amountDecimal:{not:null}}});
   if(count>MAX_REPORT_EXPORT_ROWS){response.status(413).json({error:{code:"REPORT_EXPORT_LIMIT_EXCEEDED",message:"Ekspor dibatasi 10.000 transaksi. Laporan tidak dipotong secara diam-diam."},data:{count,limit:MAX_REPORT_EXPORT_ROWS}});return;}
   const rows=await prisma.transaction.findMany({where:{reconciliationId:reconciliation.id,importBatch:{is:{status:"COMMITTED"}},amountDecimal:{not:null}},orderBy:{id:"asc"},take:MAX_REPORT_EXPORT_ROWS,

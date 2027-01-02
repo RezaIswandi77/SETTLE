@@ -73,3 +73,12 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Upload production build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: settle-build-${{ github.sha }}
+          path: |
+            apps/api/dist/
+            apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7

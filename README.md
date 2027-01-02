@@ -79,7 +79,8 @@ The project is an engineering-focused MVP. It is not a certified accounting syst
 5. Apply migrations using the migration-owner connection:
 
    ```sh
-   DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
+   set -a && . ./.env && set +a
+DATABASE_URL="$MIGRATION_DATABASE_URL" npm run db:deploy
    ```
 
 6. Start the API and web development servers:

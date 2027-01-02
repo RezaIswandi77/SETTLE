@@ -150,6 +150,35 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.equal(duplicateFile.status, 409);
     assert.equal(duplicateFile.body.error.code, "DUPLICATE_IMPORT_FILE");
 
+
+    const xenditCsv = [
+      "Status,Type,Channel Category,Channel,Account Number,Currency,Amount,Converted Currency,Converted Amount,Settlement Currency,Transaction Fee Amount,Transaction VAT Amount,Withholding Tax Amount,Net Amount Currency,Net Amount,Debit/Credit,Reference,Transaction ID,Product ID,Payment Session ID,Payment Link ID,Created,Payment Date,Timezone,Description,Settlement Status,Settlement Date,Estimated Settlement Date,Failure Reason",
+      'SUCCESSFUL,PAYMENT,EWALLET,OVO,,IDR,100000,,,IDR,2000,220,0,IDR,97780,CREDIT,ORDER-1001,xnd_synthetic_txn_001,synthetic_product_001,,,2026-12-30T10:00:00Z,2026-12-30T10:01:15Z,+0000,"Synthetic successful payment, settled",SETTLED,2026-12-30T10:05:00Z,,',
+      'SUCCESSFUL,PAYMENT,QR_CODE,QRIS,,IDR,250000,,,IDR,5000,550,0,IDR,244450,CREDIT,ORDER-1002,xnd_synthetic_txn_002,synthetic_product_002,,,2026-12-30T11:00:00Z,2026-12-30T11:02:00Z,+0000,"Synthetic successful payment, settlement pending",PENDING,,2026-12-31T00:00:00Z,',
+      "",
+    ].join("\n");
+    const xenditPreview = await firstAgent.post(`${importPath}/preview`)
+      .set({
+        ...importHeaders,
+        "X-Import-Source": "XENDIT",
+        "X-Import-File-Name": "xendit-transactions-synthetic.csv",
+        "Idempotency-Key": `xendit-${randomUUID()}`,
+      })
+      .send(xenditCsv);
+    assert.equal(xenditPreview.status, 201);
+    assert.equal(xenditPreview.body.data.rowCount, 2);
+    assert.equal(xenditPreview.body.data.acceptedCount, 2);
+    const xenditBatchId = xenditPreview.body.data.id as string;
+    const xenditRows = await firstAgent.get(`${importPath}/${xenditBatchId}/rows`);
+    assert.equal(xenditRows.status, 200);
+    assert.equal(xenditRows.body.data[0].canonicalData.transactionStatus, "SUCCESSFUL");
+    assert.equal(xenditRows.body.data[0].canonicalData.settlementStatus, "SETTLED");
+    assert.equal(xenditRows.body.data[1].canonicalData.settlementStatus, "PENDING");
+
+    const importHistory = await firstAgent.get(importPath);
+    assert.equal(importHistory.status, 200);
+    assert.equal(importHistory.body.data.length, 2);
+
     const crossWorkspaceImportRead = await secondAgent
       .get(`/api/reconciliations/${reconciliationAId}/imports/${importBatchId}`);
     assert.equal(crossWorkspaceImportRead.status, 404);

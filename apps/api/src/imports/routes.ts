@@ -3,7 +3,6 @@ import { Readable } from "node:stream";
 import express, { Router, type Request, type Response, type NextFunction } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { requireAuth } from "../auth/middleware.js";
 import { prisma } from "../lib/prisma.js";
 import { getWorkspaceScope } from "../workspaces/scope.js";
 import { parseCsv, type CsvDelimiter, type CsvHeaderMode } from "./csv-parser.js";
@@ -12,7 +11,7 @@ import { mapPosRows, type PosMappingConfig } from "./pos-mapping.js";
 import { adaptXenditTransactionsReport } from "./xendit-transactions-report.js";
 
 export const importRouter = Router({ mergeParams: true });
-importRouter.use(requireAuth);
+// Authentication is enforced by the parent reconciliation router before this nested router is reached.
 
 const uploadBody = express.raw({
   type: ["text/csv", "application/octet-stream"],
@@ -304,6 +303,20 @@ importRouter.post("/preview", uploadBody, async (request, response, next) => {
     }
     next(error);
   }
+});
+
+
+importRouter.get("/", async (request, response, next) => {
+  try {
+    const found = await findReconciliation(request, response);
+    if (!found) return;
+    const batches = await prisma.importBatch.findMany({
+      where: { reconciliationId: found.reconciliation.id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    });
+    response.json({ data: batches.map(batchSummary) });
+  } catch (error) { next(error); }
 });
 
 importRouter.get("/:batchId", async (request, response, next) => {

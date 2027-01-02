@@ -1,0 +1,6 @@
+transaction_id,posted_at,account_iban,merchant,category,amount,currency,status,reference
+e0bd6300-34d5-48aa-bdf9-7987206c4898,2026-03-03T14:38:23Z,DE71 5603 6467 5165 8397 00,Beacon Partners GmbH,Payroll,5769.35,NOK,reversed,TXN-40424668
+baa4fdf7-58f0-4e20-bc6e-4e2de81afe07,2024-01-08T12:12:40Z,DE50 7693 7715 6190 8991 75,Ember Industries,Payroll,6272.56,CHF,pending,TXN-78694642
+ff146c86-4a96-402a-9ccb-95522b2f91c7,2025-04-21T13:53:15Z,DE67 7162 6115 5581 8472 11,Pinnacle Dynamics,Travel,4977.85,GBP,settled,TXN-21875663
+37876ade-6ec7-42bc-9b0f-69f4b5c533e4,2026-01-16T06:37:55Z,DE70 2694 4884 8253 9351 08,Lumen Networks LLC,Refund,4487.42,SGD,settled,TXN-28052190
+ea76a6d0-7749-4ad9-8b34-23e4654531d7,2025-06-24T14:02:55Z,DE54 6738 4824 7268 3565 28,Atlas Analytics,Payroll,726.14,GBP,settled,TXN-60845247

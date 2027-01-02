@@ -230,7 +230,7 @@ test("authentication lifecycle and workspace boundaries", async () => {
     assert.ok(reportSummary.body.data.totals.some((row: { source: string; currency: string; totalAmount: string }) => row.source === "POS" && row.currency === "IDR" && row.totalAmount === "1234.560"));
     const transactionCsv = await firstAgent.get("/api/reconciliations/" + reconciliationAId + "/reports/transactions.csv");
     assert.equal(transactionCsv.status, 200);
-    assert.match(transactionCsv.headers["content-type"], /text\/csv/);
+    assert.match(String(transactionCsv.headers["content-type"] ?? ""), /text\/csv/);
     assert.match(transactionCsv.text, /1234.560/);
     assert.match(transactionCsv.text, /ORDER-1001/);
 

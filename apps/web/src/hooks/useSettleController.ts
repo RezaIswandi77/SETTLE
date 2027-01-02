@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { authService } from "../features/auth/auth.service.js";
 import { useAuthController } from "../features/auth/useAuthController.js";
 import { reconciliationService } from "../features/reconciliations/reconciliations.service.js";
@@ -71,7 +72,7 @@ export function useSettleController() {
     return () => { active = false; };
   }, []);
 
-  async function createReconciliation(event: React.FormEvent<HTMLFormElement>) {
+  async function createReconciliation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
       const created = await reconciliationService.create(newName);

@@ -47,5 +47,5 @@ test("register, create reconciliation, preview and confirm a POS CSV", async ({ 
   await expect(page.getByText("COMMITTED", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Keluar" }).click();
-  await expect(page.getByRole("heading", { name: "Buat akun" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Masuk ke SETTLE" })).toBeVisible();
 });

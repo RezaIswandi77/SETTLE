@@ -1,33 +1,11 @@
-import { FormEvent, useEffect, useState } from "react";
-
-type Account = { user: { id: string; email: string }; workspace: { id: string; name: string } };
-type Reconciliation = { id: string; name: string; createdAt: string };
-type InspectResult = {
-  headers: string[] | null;
-  sampleRows: { rowNumber: number; values: string[] }[];
-  rowCount: number;
-  bytesRead: number;
-  detection: { delimiter: string | null; lineEnding: string; bom: boolean };
-};
-type ImportBatch = {
-  id: string; source: string; status: string; originalFileName: string; rowCount: number;
-  acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
-};
-type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
-type ReportSummary = { totalTransactions: number; legacyExcludedCount: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; invalidAmountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
-type InvestigationCase = { id: string; matchResultId: string; status: string; resolutionCode: string | null; resolutionNote: string | null; resolvedAt: string | null; createdAt: string };
-type InvestigationDetail = InvestigationCase & { events: { id: string; eventType: string; fromStatus: string | null; toStatus: string | null; note: string | null; resolutionCode: string | null; createdAt: string; actor: { email: string } }[]; matchResult: { status: string; ruleVersion: string; evidence: unknown } };
-type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
-type ImportRow = {
-  id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;
-  canonicalData: unknown; diagnostics: { code: string; severity: string; message: string; suggestedCorrection: string | null }[];
-};
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-const fieldLabels: Record<string, string> = {
-  sourceRecordId: "ID pembayaran sumber", reference: "Reference / order ID", amount: "Nominal pembayaran",
-  currency: "Mata uang", transactionKind: "Jenis transaksi", transactionStatus: "Status transaksi",
-  createdAt: "Waktu dibuat", paymentAt: "Waktu pembayaran",
-};
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api, apiBaseUrl } from "./api.js";
+import { fieldLabels } from "./constants.js";
+import type {
+  Account, Reconciliation, InspectResult, ImportBatch, MatchingRun, ReportSummary,
+  InvestigationCase, InvestigationDetail, MatchingResultRow, ImportRow,
+} from "./types.js";
 
 export default function App() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -65,15 +43,6 @@ export default function App() {
   const [resolutionCode, setResolutionCode] = useState("OTHER");
   const [resolutionNote, setResolutionNote] = useState("");
   const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
-
-  async function api(path: string, init: RequestInit = {}) {
-    const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
-    const payload = await response.json().catch(() => ({})) as {
-      data?: unknown; error?: { message?: string; code?: string }; pagination?: unknown;
-    };
-    if (!response.ok) throw new Error(payload.error?.message ?? "Permintaan gagal.");
-    return payload;
-  }
 
   async function loadBatchHistory(reconciliationId = selectedId) {
     if (!reconciliationId) { setBatchHistory([]); return; }

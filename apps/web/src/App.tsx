@@ -14,6 +14,8 @@ type ImportBatch = {
   acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
 type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
+type InvestigationCase = { id: string; matchResultId: string; status: string; resolutionCode: string | null; resolutionNote: string | null; resolvedAt: string | null; createdAt: string };
+type InvestigationDetail = InvestigationCase & { events: { id: string; eventType: string; fromStatus: string | null; toStatus: string | null; note: string | null; resolutionCode: string | null; createdAt: string; actor: { email: string } }[]; matchResult: { status: string; ruleVersion: string; evidence: unknown } };
 type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
 type ImportRow = {
   id: string; rowNumber: number; outcome: string; rawData: Record<string, string>;
@@ -54,6 +56,11 @@ export default function App() {
   const [matchingRuns, setMatchingRuns] = useState<MatchingRun[]>([]);
   const [selectedMatchingRun, setSelectedMatchingRun] = useState<MatchingRun | null>(null);
   const [matchingResults, setMatchingResults] = useState<MatchingResultRow[]>([]);
+  const [investigationCases, setInvestigationCases] = useState<InvestigationCase[]>([]);
+  const [selectedInvestigation, setSelectedInvestigation] = useState<InvestigationDetail | null>(null);
+  const [investigationNote, setInvestigationNote] = useState("");
+  const [resolutionCode, setResolutionCode] = useState("OTHER");
+  const [resolutionNote, setResolutionNote] = useState("");
 
   async function api(path: string, init: RequestInit = {}) {
     const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", ...init });
@@ -72,7 +79,7 @@ export default function App() {
 
 
   async function loadMatchingRuns(reconciliationId = selectedId) {
-    if (!reconciliationId) { setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); return; }
+    if (!reconciliationId) { setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); setInvestigationCases([]); setSelectedInvestigation(null); return; }
     const result = await api("/api/reconciliations/" + reconciliationId + "/matching-runs") as unknown as { data: MatchingRun[] };
     setMatchingRuns(result.data);
   }
@@ -84,6 +91,7 @@ export default function App() {
       const run = matchingRuns.find((item) => item.id === runId);
       if (run) setSelectedMatchingRun(run);
       setMatchingResults(result.data);
+      await loadInvestigationCases(selectedId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka hasil matching."); }
   }
 
@@ -98,8 +106,80 @@ export default function App() {
       const rows = await api("/api/reconciliations/" + selectedId + "/matching-runs/" + result.data.id + "/results?page=1&pageSize=100") as unknown as { data: MatchingResultRow[] };
       setMatchingResults(rows.data);
       await loadMatchingRuns(selectedId);
+      await loadInvestigationCases(selectedId);
       setMessage("Matching selesai. Hasil disimpan sebagai snapshot; transaksi sumber tidak diubah.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Matching gagal dijalankan."); }
+    finally { setBusy(false); }
+  }
+
+
+  async function loadInvestigationCases(reconciliationId = selectedId) {
+    if (!reconciliationId) { setInvestigationCases([]); setSelectedInvestigation(null); return; }
+    const result = await api("/api/reconciliations/" + reconciliationId + "/investigations") as unknown as { data: InvestigationCase[] };
+    setInvestigationCases(result.data);
+  }
+
+  async function openInvestigation(caseId: string) {
+    if (!selectedId) return;
+    try {
+      const result = await api("/api/reconciliations/" + selectedId + "/investigations/" + caseId) as unknown as { data: InvestigationDetail };
+      setSelectedInvestigation(result.data);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal membuka investigasi."); }
+  }
+
+  async function createInvestigation(matchResultId: string) {
+    if (!selectedId) return;
+    setBusy(true);
+    try {
+      const result = await api("/api/reconciliations/" + selectedId + "/investigations", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchResultId }),
+      }) as unknown as { data: InvestigationCase };
+      await loadInvestigationCases(selectedId);
+      await openInvestigation(result.data.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Gagal membuat kasus investigasi.");
+      await loadInvestigationCases(selectedId);
+    } finally { setBusy(false); }
+  }
+
+  async function addInvestigationNote() {
+    if (!selectedId || !selectedInvestigation || !investigationNote.trim()) return;
+    setBusy(true);
+    try {
+      await api("/api/reconciliations/" + selectedId + "/investigations/" + selectedInvestigation.id + "/notes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: investigationNote }),
+      });
+      setInvestigationNote("");
+      await openInvestigation(selectedInvestigation.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menambahkan catatan."); }
+    finally { setBusy(false); }
+  }
+
+  async function changeInvestigationStatus(status: "OPEN" | "UNDER_INVESTIGATION") {
+    if (!selectedId || !selectedInvestigation) return;
+    setBusy(true);
+    try {
+      await api("/api/reconciliations/" + selectedId + "/investigations/" + selectedInvestigation.id + "/status", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+      });
+      await openInvestigation(selectedInvestigation.id);
+      await loadInvestigationCases(selectedId);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal mengubah status kasus."); }
+    finally { setBusy(false); }
+  }
+
+  async function resolveInvestigation() {
+    if (!selectedId || !selectedInvestigation || resolutionNote.trim().length < 10) return;
+    setBusy(true);
+    try {
+      await api("/api/reconciliations/" + selectedId + "/investigations/" + selectedInvestigation.id + "/resolve", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resolutionCode, note: resolutionNote }),
+      });
+      setResolutionNote("");
+      await openInvestigation(selectedInvestigation.id);
+      await loadInvestigationCases(selectedId);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyelesaikan investigasi."); }
     finally { setBusy(false); }
   }
 
@@ -110,6 +190,7 @@ export default function App() {
       setSelectedId(result.data[0].id);
       await loadBatchHistory(result.data[0].id);
       await loadMatchingRuns(result.data[0].id);
+      await loadInvestigationCases(result.data[0].id);
     }
   }
 
@@ -124,6 +205,7 @@ export default function App() {
           setSelectedId(result.data[0].id);
           await loadBatchHistory(result.data[0].id);
           await loadMatchingRuns(result.data[0].id);
+          await loadInvestigationCases(result.data[0].id);
         }
       })
       .catch(() => setMessage(""));
@@ -297,7 +379,7 @@ export default function App() {
             <button className="button compact" disabled={busy}>Buat</button>
           </form>
           <div className="reconciliation-list">
-            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); void loadMatchingRuns(item.id); setSelectedMatchingRun(null); setMatchingResults([]); }}>
+            {reconciliations.map((item) => <button key={item.id} className={item.id === selectedId ? "reconciliation-item active" : "reconciliation-item"} onClick={() => { setSelectedId(item.id); setBatch(null); setRows([]); setInspection(null); void loadBatchHistory(item.id); void loadMatchingRuns(item.id); void loadInvestigationCases(item.id); setSelectedMatchingRun(null); setMatchingResults([]); setSelectedInvestigation(null); }}>
               <span>{item.name}</span><small>{new Date(item.createdAt).toLocaleDateString("id-ID")}</small>
             </button>)}
             {reconciliations.length === 0 && <p className="muted small">Belum ada rekonsiliasi. Buat satu untuk memulai.</p>}
@@ -385,6 +467,52 @@ export default function App() {
                 <span><strong>{run.ruleVersion}</strong><small>{new Date(run.startedAt).toLocaleString("id-ID")}</small></span>
                 <span className="history-counts">M {run.matchedCount} · U {run.unmatchedCount} · D {run.discrepancyCount} · A {run.ambiguousCount}</span>
               </button>)}
+            </div>}
+
+            {matchingResults.some((item) => item.status !== "MATCHED") && <div className="investigation-panel">
+              <div className="section-title"><div><p className="eyebrow">STEP 05</p><h3>Investigasi selisih</h3></div></div>
+              <div className="rows-list">
+                {matchingResults.filter((item) => item.status !== "MATCHED").map((item) => {
+                  const existingCase = investigationCases.find((entry) => entry.matchResultId === item.id);
+                  return <article className="import-row" key={item.id}>
+                    <div className="row-heading"><strong>{item.evidence.reference ?? "Tanpa reference"}</strong><span className={"outcome " + item.status.toLowerCase()}>{item.status}</span></div>
+                    <p className="raw-preview">{item.evidence.reason}</p>
+                    {existingCase
+                      ? <button className="quiet-button" onClick={() => void openInvestigation(existingCase.id)}>Buka kasus · {existingCase.status}</button>
+                      : <button className="button compact" disabled={busy} onClick={() => void createInvestigation(item.id)}>Buat kasus investigasi</button>}
+                  </article>;
+                })}
+              </div>
+              {selectedInvestigation && <div className="investigation-detail">
+                <div className="section-title"><div><p className="eyebrow">CASE / {selectedInvestigation.id.slice(0, 10)}</p><h3>{selectedInvestigation.status}</h3></div></div>
+                <div className="event-list">
+                  {selectedInvestigation.events.map((event) => <article className="import-row" key={event.id}>
+                    <div className="row-heading"><strong>{event.eventType}</strong><small>{new Date(event.createdAt).toLocaleString("id-ID")} · {event.actor.email}</small></div>
+                    {event.note && <p className="raw-preview">{event.note}</p>}
+                    {event.resolutionCode && <p className="raw-preview">Resolution: {event.resolutionCode}</p>}
+                  </article>)}
+                </div>
+                {selectedInvestigation.status !== "RESOLVED" && <>
+                  <label htmlFor="investigation-note">Catatan investigasi</label>
+                  <textarea id="investigation-note" rows={3} value={investigationNote} onChange={(event) => setInvestigationNote(event.target.value)} placeholder="Catat bukti atau temuan investigasi…" />
+                  <button className="button compact" disabled={busy || !investigationNote.trim()} onClick={() => void addInvestigationNote()}>Tambah catatan</button>
+                  <button className="quiet-button" disabled={busy} onClick={() => void changeInvestigationStatus(selectedInvestigation.status === "OPEN" ? "UNDER_INVESTIGATION" : "OPEN")}>
+                    {selectedInvestigation.status === "OPEN" ? "Mulai investigasi" : "Kembalikan ke OPEN"}
+                  </button>
+                  <div className="resolution-form">
+                    <label htmlFor="resolution-code">Kode resolusi</label>
+                    <select id="resolution-code" value={resolutionCode} onChange={(event) => setResolutionCode(event.target.value)}>
+                      <option value="DATA_ENTRY_ERROR">DATA_ENTRY_ERROR</option><option value="MISSING_PROVIDER_RECORD">MISSING_PROVIDER_RECORD</option>
+                      <option value="DUPLICATE_SOURCE_RECORD">DUPLICATE_SOURCE_RECORD</option><option value="AMOUNT_DIFFERENCE_CONFIRMED">AMOUNT_DIFFERENCE_CONFIRMED</option>
+                      <option value="PROVIDER_DELAY">PROVIDER_DELAY</option><option value="REFUND_OR_REVERSAL">REFUND_OR_REVERSAL</option><option value="OTHER">OTHER</option>
+                    </select>
+                    <label htmlFor="resolution-note">Penjelasan resolusi (minimal 10 karakter)</label>
+                    <textarea id="resolution-note" rows={3} value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} placeholder="Jelaskan bukti dan keputusan manusia…" />
+                    <button className="button" disabled={busy || resolutionNote.trim().length < 10} onClick={() => void resolveInvestigation()}>Tandai resolved</button>
+                  </div>
+                </>}
+                {selectedInvestigation.status === "RESOLVED" && <p className="hint">Kasus telah diselesaikan. Riwayat audit tetap tersedia dan tidak dapat diubah.</p>}
+              </div>}
             </div>}
             {selectedMatchingRun && <div className="batch-result">
               <div className="metrics">

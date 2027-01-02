@@ -8,8 +8,12 @@ import { app } from "../app.js";
 const trustedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 
 async function cleanDatabase() {
-  // Integration tests run against an isolated test database; TRUNCATE is used
-  // for teardown because immutable audit-event triggers reject row DELETE.
+  const databaseUrl = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/invalid");
+  const safeHosts = new Set(["localhost", "127.0.0.1", "::1", "postgres"]);
+  if (process.env.NODE_ENV !== "test" || !safeHosts.has(databaseUrl.hostname) || databaseUrl.pathname !== "/settle") {
+    throw new Error("Integration tests require NODE_ENV=test and a dedicated local database named settle.");
+  }
+  // TRUNCATE is test-only teardown; immutable audit-event triggers reject row DELETE.
   await prisma.$executeRawUnsafe('TRUNCATE TABLE "Workspace", "User" CASCADE');
 }
 

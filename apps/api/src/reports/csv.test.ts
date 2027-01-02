@@ -5,6 +5,7 @@ test("CSV text fields neutralize spreadsheet formula prefixes",()=>{
  assert.equal(safeCsvText("=HYPERLINK(1)"),'"\'=HYPERLINK(1)"');
  assert.equal(safeCsvText("  +SUM(A1:A2)"),'"\'  +SUM(A1:A2)"');
  assert.equal(safeCsvText("normal, value"),'"normal, value"');
+ assert.equal(safeCsvText("\\t=SUM(A1:A2)"),'"\'\\t=SUM(A1:A2)"');
 });
 test("canonical numeric strings remain numeric and malformed decimals fail closed",()=>{
  assert.equal(safeCsvDecimal("-123.450"),'"-123.450"');

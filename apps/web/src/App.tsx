@@ -14,7 +14,7 @@ type ImportBatch = {
   acceptedCount: number; reviewCount: number; rejectedCount: number; expiresAt: string | null; createdAt: string;
 };
 type MatchingRun = { id: string; ruleVersion: string; posTransactionCount: number; xenditTransactionCount: number; matchedCount: number; unmatchedCount: number; discrepancyCount: number; ambiguousCount: number; startedAt: string; completedAt: string };
-type ReportSummary = { totalTransactions: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
+type ReportSummary = { totalTransactions: number; totals: { source: string; currency: string | null; transactionKind: string | null; transactionStatus: string | null; transactionCount: number; amountCount: number; invalidAmountCount: number; totalAmount: string | null }[]; latestMatchingRun: MatchingRun | null; investigations: { status: string; count: number }[] };
 type InvestigationCase = { id: string; matchResultId: string; status: string; resolutionCode: string | null; resolutionNote: string | null; resolvedAt: string | null; createdAt: string };
 type InvestigationDetail = InvestigationCase & { events: { id: string; eventType: string; fromStatus: string | null; toStatus: string | null; note: string | null; resolutionCode: string | null; createdAt: string; actor: { email: string } }[]; matchResult: { status: string; ruleVersion: string; evidence: unknown } };
 type MatchingResultRow = { id: string; posTransactionId: string | null; xenditTransactionId: string | null; status: string; evidence: { reference: string | null; reason: string; comparison?: { currency: { pos: string | null; provider: string | null }; amount: { pos: string | null; provider: string | null }; settlementStatus: string | null } } };
@@ -81,7 +81,7 @@ export default function App() {
 
 
   async function loadMatchingRuns(reconciliationId = selectedId) {
-    if (!reconciliationId) { setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); setInvestigationCases([]); setSelectedInvestigation(null); return; }
+    if (!reconciliationId) { setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); setInvestigationCases([]); setSelectedInvestigation(null); setReportSummary(null); return; }
     const result = await api("/api/reconciliations/" + reconciliationId + "/matching-runs") as unknown as { data: MatchingRun[] };
     setMatchingRuns(result.data);
   }
@@ -163,6 +163,7 @@ export default function App() {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchResultId }),
       }) as unknown as { data: InvestigationCase };
       await loadInvestigationCases(selectedId);
+      await loadReportSummary(selectedId);
       await openInvestigation(result.data.id);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Gagal membuat kasus investigasi.");
@@ -512,7 +513,7 @@ export default function App() {
                 <div className="rows-list">
                   {reportSummary.totals.map((row,index) => <article className="import-row" key={row.source + "-" + row.currency + "-" + row.transactionKind + "-" + row.transactionStatus + "-" + index}>
                     <div className="row-heading"><strong>{row.source} · {row.currency ?? "Currency tidak tersedia"}</strong><small>{row.transactionKind ?? "Jenis tidak tersedia"} · {row.transactionStatus ?? "Status tidak tersedia"}</small></div>
-                    <p className="raw-preview">{row.transactionCount} transaksi · {row.amountCount} nominal · Total {row.totalAmount ?? "—"}</p>
+                    <p className="raw-preview">{row.transactionCount} transaksi · {row.amountCount} nominal valid · Total {row.totalAmount ?? "—"}{row.invalidAmountCount > 0 ? " · " + row.invalidAmountCount + " nominal invalid" : ""}</p>
                   </article>)}
                 </div>
                 <p className="hint">Investigasi: {reportSummary.investigations.map((item) => item.status + " " + item.count).join(" · ") || "Belum ada kasus"}.</p>

@@ -237,12 +237,14 @@ importRouter.post("/preview", uploadBody, async (request, response, next) => {
       return;
     }
     const duplicate = await prisma.importBatch.findFirst({
-      where: { reconciliationId: found.reconciliation.id, source: metadata.source, fileSha256, status: "COMMITTED" },
-      orderBy: { committedAt: "desc" },
+      where: { reconciliationId: found.reconciliation.id, source: metadata.source, fileSha256, status: { in: ["PREVIEW_READY", "COMMITTED"] } },
+      orderBy: { createdAt: "desc" },
     });
-    if (duplicate) {
+    if (duplicate && (duplicate.status === "COMMITTED" || duplicate.requestFingerprint === requestFingerprint)) {
       response.status(409).json({
-        error: { code: "DUPLICATE_IMPORT_FILE", message: "File ini sudah pernah diunggah ke rekonsiliasi tersebut." },
+        error: { code: "DUPLICATE_IMPORT_FILE", message: duplicate.status === "COMMITTED"
+          ? "File ini sudah dikonfirmasi pada rekonsiliasi tersebut."
+          : "Preview dengan file dan konfigurasi yang sama sudah tersedia. Gunakan batch tersebut atau ubah mapping sebelum membuat preview baru." },
         existingBatch: batchSummary(duplicate),
       });
       return;

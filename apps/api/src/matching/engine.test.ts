@@ -28,3 +28,15 @@ test("excludes non-successful provider records and non-payment types",()=>{
  const r=buildMatchingResults([tx({id:"p",source:"POS"}),tx({id:"x1",source:"XENDIT",transactionStatus:"PENDING"}),tx({id:"x2",source:"XENDIT",transactionKind:"REFUND"})]);
  assert.equal(r.xenditTransactionCount,0);assert.equal(r.unmatchedCount,1);
 });
+
+test("bounds ambiguous candidate evidence and handles 10,000 rows without quadratic group copies",()=>{
+ const pos=Array.from({length:5000},(_,index)=>tx({id:"p-"+String(index).padStart(5,"0"),source:"POS"}));
+ const xendit=Array.from({length:5000},(_,index)=>tx({id:"x-"+String(index).padStart(5,"0"),source:"XENDIT"}));
+ const result=buildMatchingResults([...pos,...xendit]);
+ assert.equal(result.posTransactionCount,5000);
+ assert.equal(result.xenditTransactionCount,5000);
+ assert.equal(result.ambiguousCount,5000);
+ assert.equal(result.decisions[0]?.evidence.candidateCount,10000);
+ assert.equal(result.decisions[0]?.evidence.candidateIds?.length,100);
+ assert.equal(result.decisions[0]?.evidence.candidateIdsTruncated,true);
+});

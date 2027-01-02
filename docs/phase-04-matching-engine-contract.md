@@ -71,3 +71,7 @@ Workspace scope is derived from the authenticated server-side session. Reconcili
 - Bank payout or settlement balance reconciliation.
 
 These require real sanitized source samples and additional business semantics; they must not be guessed.
+
+## Bounded ambiguity evidence
+
+Candidate grouping uses append-only arrays (linear grouping after sorting) rather than repeatedly copying group arrays. Ambiguous results retain the total candidate count and at most 100 deterministically ordered candidate IDs per POS result. This bounds evidence size for duplicate-reference explosions while preserving the fact that candidate details were truncated.

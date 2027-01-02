@@ -43,6 +43,10 @@ enum MatchStatus {
   AMBIGUOUS
 }
 
+enum MatchingRunStatus {
+  COMPLETED
+}
+
 enum InvestigationStatus {
   OPEN
   UNDER_INVESTIGATION
@@ -98,6 +102,7 @@ model Reconciliation {
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   importBatches ImportBatch[]
   matchResults MatchResult[]
+  matchingRuns MatchingRun[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -210,6 +215,8 @@ model MatchResult {
   reconciliationId   String
   posTransactionId   String?
   xenditTransactionId String?
+  matchingRunId      String?
+  matchingRun        MatchingRun?      @relation(fields: [matchingRunId], references: [id], onDelete: Cascade)
   status             MatchStatus
   ruleVersion        String
   evidence           Json
@@ -220,6 +227,28 @@ model MatchResult {
   createdAt          DateTime         @default(now())
 
   @@index([reconciliationId, status])
+  @@unique([matchingRunId, posTransactionId])
+  @@unique([matchingRunId, xenditTransactionId])
+  @@index([matchingRunId, status])
+}
+
+model MatchingRun {
+  id                     String            @id @default(cuid())
+  reconciliationId       String
+  ruleVersion            String
+  status                 MatchingRunStatus @default(COMPLETED)
+  posTransactionCount    Int
+  xenditTransactionCount Int
+  matchedCount           Int
+  unmatchedCount         Int
+  discrepancyCount       Int
+  ambiguousCount         Int
+  startedAt              DateTime          @default(now())
+  completedAt            DateTime
+  reconciliation         Reconciliation    @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  results                MatchResult[]
+
+  @@index([reconciliationId, startedAt])
 }
 
 model InvestigationNote {

@@ -12,7 +12,7 @@
     "db:generate": "npm run db:generate --workspace @settle/api",
     "db:migrate": "npm run db:migrate --workspace @settle/api",
     "db:deploy": "npm run db:deploy --workspace @settle/api",
-    "test": "node --import tsx --test apps/api/src/auth/*.test.ts apps/api/src/imports/*.test.ts"
+    "test": "node --import tsx --test apps/api/src/auth/*.test.ts apps/api/src/imports/*.test.ts apps/api/src/matching/*.test.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

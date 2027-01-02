@@ -6,6 +6,7 @@ import { authRouter } from "./auth/routes.js";
 import { requireTrustedOrigin } from "./auth/middleware.js";
 import { reconciliationRouter } from "./workspaces/routes.js";
 import { importRouter } from "./imports/routes.js";
+import { matchingRouter } from "./matching/routes.js";
 
 export const app = express();
 
@@ -25,6 +26,7 @@ app.get("/health", (_request, response) => {
 app.use("/api/auth", requireTrustedOrigin, authRouter);
 app.use("/api/reconciliations", requireTrustedOrigin, reconciliationRouter);
 app.use("/api/reconciliations/:reconciliationId/imports", requireTrustedOrigin, importRouter);
+app.use("/api/reconciliations/:reconciliationId/matching-runs", requireTrustedOrigin, matchingRouter);
 
 app.use((_request, response) => {
   response.status(404).json({

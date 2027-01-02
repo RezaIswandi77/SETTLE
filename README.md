@@ -86,6 +86,7 @@ Persyaratan: Node.js 20+, npm 10+, Docker.
 - `docs/phase-03-import-preview-domain-contract.md`
 - `docs/phase-03-physical-database-design.md`
 - `docs/phase-03.2-import-workflow.md`
+- `docs/phase-03.3-import-confirmation.md`
 - `docs/phase-04-matching-engine-contract.md`
 - `docs/phase-05-investigation-resolution-contract.md`
 - `docs/phase-06-reporting-export-contract.md`

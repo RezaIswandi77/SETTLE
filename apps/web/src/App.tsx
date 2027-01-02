@@ -261,7 +261,7 @@ export default function App() {
     try { await api("/api/auth/logout", { method: "POST" }); }
     finally {
       setAccount(null); setMode("login"); setReconciliations([]); setSelectedId("");
-      setBatch(null); setRows([]); setBatchHistory([]); setInspection(null); setBatchHistory([]); setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]);
+      setBatch(null); setRows([]); setBatchHistory([]); setInspection(null); setMatchingRuns([]); setSelectedMatchingRun(null); setMatchingResults([]); setInvestigationCases([]); setSelectedInvestigation(null); setReportSummary(null);
     }
   }
 

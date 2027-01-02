@@ -2,22 +2,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { getWorkspaceScope } from "../workspaces/scope.js";
+import { getReconciliationContext } from "../workspaces/authorization.js";
 export const investigationRouter=Router({mergeParams:true});
 const resolutionCodes=["DATA_ENTRY_ERROR","MISSING_PROVIDER_RECORD","DUPLICATE_SOURCE_RECORD","AMOUNT_DIFFERENCE_CONFIRMED","PROVIDER_DELAY","REFUND_OR_REVERSAL","OTHER"] as const;
 const statusSchema=z.object({status:z.enum(["OPEN","UNDER_INVESTIGATION"])});
 const noteSchema=z.object({note:z.string().trim().min(1).max(2000)});
 const resolveSchema=z.object({resolutionCode:z.enum(resolutionCodes),note:z.string().trim().min(10).max(2000)});
-async function context(request:any,response:any){
- const scope=getWorkspaceScope(request,response);if(!scope)return null;
- const reconciliation=await prisma.reconciliation.findFirst({where:{id:request.params.reconciliationId,workspaceId:scope.workspaceId},select:{id:true}});
- if(!reconciliation){response.status(404).json({error:{code:"RECONCILIATION_NOT_FOUND",message:"Rekonsiliasi tidak ditemukan."}});return null;}
- return {scope,reconciliation};
-}
 function error(response:any,status:number,code:string,message:string){response.status(status).json({error:{code,message}});}
 investigationRouter.post("/",async(request,response,next)=>{
  try{
-  const ctx=await context(request,response);if(!ctx)return;
+  const ctx=await getReconciliationContext(request,response);if(!ctx)return;
   const body=z.object({matchResultId:z.string().min(1)}).safeParse(request.body);
   if(!body.success){error(response,400,"INVESTIGATION_INPUT_INVALID","matchResultId wajib diisi.");return;}
   const match=await prisma.matchResult.findFirst({where:{id:body.data.matchResultId,reconciliationId:ctx.reconciliation.id},select:{id:true,status:true,matchingRunId:true}});
